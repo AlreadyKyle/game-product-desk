@@ -46,7 +46,7 @@ class T(unittest.TestCase):
     def test_every_line_edit_shows(self):
         self.approve(); t = self.read(); body = t.split("approved plan -->")[1].split("<!--")[0].strip().splitlines()
         for l in body:
-            if l.startswith("Check code"): continue
+            if l.startswith(("Check code", "Line codes")): continue
             open(self.f, "w").write(t.replace(l, l + "x")); self.assertIn("EDITED", self.run_("list")[1], l)
     def test_reapproved_plan_shows_against_posted_code(self):
         self.approve(); code = re.search("Check code: (.+)", self.read())[1]; os.remove(self.f); self.approve(prediction="no worse than 2")
@@ -126,4 +126,40 @@ class T(unittest.TestCase):
     def test_a_yes_with_conditions_is_not_approval(self):
         for who in ("Sam, 2027-01-03, on condition that it holds together", "Sam", "Sam, until they name someone"):
             o = self.approve(approved_by=who); self.assertIn("Not approved", str(o)); self.assertFalse(os.path.exists(self.f))
+
+    # Found by role-played studio tests, Dec 22 2026.
+    A = ("--old", 44700, 8502, "--new", 45489, 8279)
+    def test_names_the_changed_line(self):
+        self.approve(); t = self.read(); open(self.f, "w").write(t.replace("no worse than 0.5", "no worse than 2.0"))
+        c, o = self.run_("read", "C-001", *self.A); self.assertEqual(c, 1); self.assertIn("changed or added: Prediction: no worse than 2.0", o)
+        self.assertIn("Prediction: no worse than 2.0", self.run_("list")[1])
+    def test_blank_lines_and_spaces_are_not_edits(self):
+        self.approve(); t = self.read(); open(self.f, "w").write(t.replace("Owner: Sam\n", "Owner:\u00a0 Sam   \n\n"))
+        self.assertNotIn("EDITED", self.run_("list")[1])
+    def test_old_records_still_check(self):
+        here = os.path.join(HERE, "../examples/vip-price/change-record.md")
+        r = subprocess.run([sys.executable, S, "list", "--file", here, "--today", "2026-12-22"], capture_output=True, text=True)
+        self.assertNotIn("EDITED", r.stdout)
+    def test_percentages_instead_of_counts(self):
+        self.approve(); c, o = self.run_("read", "C-001", "--old", 12000, 31, "--new", 12000, 30.4)
+        self.assertEqual(c, 1); self.assertIn("whole numbers", o)
+        c, o = self.run_("read", "C-001", "--old", 12000, 31, "--new", 12000, 30); self.assertEqual(c, 1); self.assertIn("--checked", o)
+        self.assertIn("Status: APPROVED", self.read())
+    def test_commas_in_numbers(self):
+        self.approve(); c, o = self.run_("read", "C-001", "--old", "44,700", "8,502", "--new", "45,489", "8,279"); self.assertEqual(c, 0, o); self.assertIn("UNDO", o)
+    def test_worlds_csv_as_people_export_it(self):
+        self.approve(compare="worlds", kind="average", today="1.40", prediction="at least 0.2", per_group="3")
+        p = os.path.join(self.d, "w.csv"); open(p, "w").write("World,Group,Value\nw1,Control,1.2\nw2,Control,1.5\n,,\nw3,Control,1.3\nw4,Test,1.7\nw5,Test,1.8\nw6,Test,\"1,600\"\n")
+        c, o = self.run_("read", "C-001", "--worlds", p); self.assertEqual(c, 0, o)
+        self.approve(compare="worlds", kind="average", today="1.40", prediction="at least 0.2", per_group="3")
+        open(p, "w").write("group,value\nold,1\nold,\nnew,2\n"); self.assertIn("no value", self.run_("read", "C-002", "--worlds", p)[1])
+    def test_bad_today_is_refused(self):
+        c, o = self.run_("list", today="25/01/2027"); self.assertEqual(c, 1); self.assertIn("--today", o)
+    def test_lesson_after_the_result(self):
+        self.approve(); self.assertEqual(self.run_("lesson", "C-001", "Try it on worlds")[0], 1)
+        self.run_("read", "C-001", *self.A); self.assertEqual(self.run_("lesson", "C-001", "Try it on worlds")[0], 0)
+        self.assertEqual(self.read().count("Result on"), 1); self.assertIn("Lesson (2027-02-01): Try it on worlds", self.read())
+    def test_same_plan_twice_is_flagged(self):
+        self.approve(); self.assertIn("same title", self.approve()[1])
+
 if __name__ == "__main__": unittest.main()
