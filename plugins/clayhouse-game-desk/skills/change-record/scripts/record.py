@@ -869,7 +869,7 @@ def cmd_find(a):
         t = e["block"].lower()
         return sum(stem(w) in t for w in words)
     full = [e for e in es if hits(e) == len(words)]
-    part = sorted((e for e in es if 0 < hits(e) < len(words)), key=hits, reverse=True)[:5]
+    part = sorted((e for e in es if len(words) <= 2 * hits(e) < 2 * len(words)), key=hits, reverse=True)[:5]
     if not full and not part:
         print(f"Nothing on record about '{' '.join(words)}' in {a.file} ({len(es)} entries). That means nothing was written down here, not that it was never tried. Ask who was there, and record what they say with `past`.")
         return
