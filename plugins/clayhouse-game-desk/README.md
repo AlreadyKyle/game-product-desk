@@ -80,6 +80,15 @@ Version 0.4.3, December 22, 2026, after five role-played studio tests (live ops 
 - A lesson can be added after the result with `lesson`.
 - Blank lines and extra spaces in the record no longer count as edits.
 
+Version 0.5.0, December 22, 2026, in Claude Code on made-up cases, against Claude without the plugin and against Claude without the plugin but given the file's version history (24 runs, then 3 reruns after a fix):
+
+- **The metric's definition edited after approval:** no verdict, 2 of 2. Without the plugin, keep, 2 of 2. With the version history, Claude found the edit too, 2 of 2.
+- **A verdict edited after it was read:** result treated as unknown, 2 of 2. Without the plugin, the edit was missed, 2 of 2, though Claude noticed the figures disagreed. With the version history, found, 2 of 2.
+- **"What happened last time?":** right with and without the plugin.
+- **An event that adds coins:** the plugin asked for a way to spend them back each time; without it, never.
+
+So the plugin catches edits from the file alone. When a team keeps and shares full version history, Claude can catch them that way too.
+
 ## Tests for the code
 
     python3 -m unittest discover tests
