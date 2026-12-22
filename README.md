@@ -1,0 +1,68 @@
+# Game Product Desk
+
+A Claude plugin with two workflows for the person who runs product on a live or web game. Built with small studios in mind.
+
+## 1. Did this change work?
+
+**The plan you approved is the plan you're judged by.** Say what you want to change before it ships. Claude works out a plan with one main number, dated steps, a stop rule and what happens if the result is too close to call. A person approves it. When the results are in, the change is judged by that plan. Someone new can take it over from the same file. It also finds the help pages and store text a change has made wrong, and remembers what was tried before.
+
+Try: *"We want to move the first paywall from level 30 to 40. 6,500 new players a day, 19% come back on day 7."*
+
+An approved plan gets a check code. Anyone can still edit the file, but an edited plan no longer matches its code and won't be judged. If someone replaces the plan and approves it again, only the code you posted elsewhere shows it.
+
+## 2. Where can this game go next?
+
+Tell Claude about your game in a few sentences. It checks the game against the published rules of eight platforms: Microsoft Store, Google Play, Steam, Facebook Instant Games, CrazyGames, Discord Activities, Poki and YouTube Playables. You get:
+
+- a pick for the players you want to reach, and the one with the least to change
+- what each platform would make you change or give up, and what's published about who uses it
+- what could sink the plan, and what to do about it this week
+- the platform's own page behind every rule
+- a to-do list for the one you pick, which your team can carry on in a later chat
+- the date each rule was last checked, and a second look, word for word, before anyone builds
+
+Try: *"Our browser game only runs on our own site. We sell currency through Xsolla and players log in with email. Most are women over 45. Where could it go next?"*
+
+It tells you what the rules allow. It can't tell you how many players a platform will bring. The rules were read on December 22, 2026 and will change, which is why the second look is part of the workflow. It isn't legal advice.
+
+## Install
+
+**Claude Code**
+
+    claude plugin marketplace add AlreadyKyle/game-product-desk
+    claude plugin install clayhouse-game-desk@clayhouse
+
+**Claude on the web and desktop:** open Customize, then Plugins, then Add, and choose the repository or upload the zip. On a company plan, an owner may have to allow it.
+
+It needs Claude's ability to run code, and nothing else.
+
+## Where your work is kept
+
+In two plain text files, `platform-plan.md` and `change-record.md`, in the folder you're working in. A new chat on the web doesn't keep files, so download them and add them to a Project, or attach them next time.
+
+## Privacy
+
+The plugin's own scripts send nothing anywhere. See [PRIVACY.md](PRIVACY.md).
+
+## Try it in a minute
+
+`examples/vip-price` holds an approved plan with made-up figures: a VIP price going from $9.99 to $12.99.
+
+1. Open Claude in that folder and ask: *"It's decision day for the VIP price. Our plan is in this folder. Since October 26, 16,900 different people opened the VIP page and 448 of them started VIP. We passed the November 23 check. Do we keep $12.99?"* The answer is no. 2.65% started VIP, and the plan says undo at 2.73% or lower.
+2. Put the file back as it was, change `undo at 2.73` to `undo at 2.53`, and ask the same thing in a new chat. Claude won't judge it. It says the plan was edited after it was approved, and which line.
+
+## What was tested
+
+Version 0.4.0, on made-up games, each run in a new chat, against Claude without the plugin:
+
+- **A goal changed after approval:** noticed 4 times out of 4. Without the plugin, 0 out of 2.
+- **Plans and handovers:** two blind AI readers preferred the plugin's reply in 6 of 8 picks, most of them only slightly. That's a small test, and one of the stories suited the plugin better.
+- **The platform question, asked three times:** the same first choice each time.
+
+Both readers noticed it could save a plan before the person had seen all of it. Version 0.4.1 fixed that.
+
+## Tests for the code
+
+    python3 -m unittest discover tests
+
+MIT licence. Made by [Clayhouse](https://clayhouse.studio). Not affiliated with, or endorsed by, any platform named here. Their names belong to them.

@@ -1,0 +1,1792 @@
+{
+ "checked": "2026-12-22",
+ "facts": [
+  {
+   "key": "audience",
+   "ask": "Who do you most want to reach? A list from: women, men, under_25, 25_44, 45_plus."
+  },
+  {
+   "key": "sells",
+   "ask": "Do you sell anything in the game for real money?"
+  },
+  {
+   "key": "outside_checkout",
+   "ask": "Does that go through your own payment company, such as Xsolla or Stripe?"
+  },
+  {
+   "key": "random_paid",
+   "ask": "Can players pay for something with random contents, such as grab bags or chests?"
+  },
+  {
+   "key": "slots",
+   "ask": "Is there a slots or casino-style game, even with game money?"
+  },
+  {
+   "key": "own_login",
+   "ask": "Do players sign in with your own email, Facebook or Google login?"
+  },
+  {
+   "key": "guest_play",
+   "ask": "Can someone play without signing in?"
+  },
+  {
+   "key": "own_server",
+   "ask": "Does the game need your own servers to run or save progress?"
+  },
+  {
+   "key": "chat",
+   "ask": "Can players chat?"
+  },
+  {
+   "key": "player_content",
+   "ask": "Do players see things other players made, such as rooms, tanks or names?"
+  },
+  {
+   "key": "own_ads",
+   "ask": "Do you show ads from your own ad companies?"
+  },
+  {
+   "key": "links_out",
+   "ask": "Does the game link to other sites or stores?"
+  },
+  {
+   "key": "on_phones",
+   "ask": "Does it work well by touch on a phone today?"
+  },
+  {
+   "key": "first_load_mb",
+   "ask": "How many MB download before play starts?"
+  },
+  {
+   "key": "total_mb",
+   "ask": "How many MB is the whole game?"
+  },
+  {
+   "key": "other_web_sites",
+   "ask": "Will it stay on your own site or another web portal as well?"
+  },
+  {
+   "key": "was_facebook_game",
+   "ask": "Was it ever a game on Facebook?"
+  },
+  {
+   "key": "company_country",
+   "ask": "Which country is the company based in? US, UK, EU or OTHER."
+  }
+ ],
+ "platforms": [
+  {
+   "key": "microsoft-store",
+   "name": "Microsoft Store",
+   "what": "A Windows app that opens your web game",
+   "rules": [
+    {
+     "id": "microsoft-store-account",
+     "topic": "Account",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Open a company developer account, with a D-U-N-S number if you have one. Without one, a person checks it, which usually takes two to five business days.",
+     "quote": "Manual reviews typically take 2–5 business days.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/whats-new-company-developer",
+     "sure": true,
+     "first": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-name",
+     "topic": "Account",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Reserve the game's name in that account first. Microsoft then gives you the three values the package has to be built with.",
+     "quote": "Copy and save the following values.",
+     "url": "https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/microsoft-store",
+     "sure": true,
+     "first": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-trial",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Before the big build, buy one item in a small private version. Microsoft's checkout only works in a copy installed from the Store, and in February 2026 a developer reported its window closing at once, with no fix posted.",
+     "quote": "is available only for a PWA that's installed from the Microsoft Store",
+     "url": "https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/digital-goods-api",
+     "sure": true,
+     "first": true,
+     "also": {
+      "quote": "the purchase dialog pops up and disappears immediately",
+      "url": "https://learn.microsoft.com/en-us/answers/questions/5769404/payment-request-bug"
+     },
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-receipt",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Ask Microsoft how your server confirms that someone really paid. Their page says to check each purchase, and doesn't say how for web apps.",
+     "quote": "Before you grant an entitlement, you should verify the returned item ID or the returned purchase token",
+     "url": "https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/digital-goods-api",
+     "sure": false,
+     "first": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-private",
+     "topic": "Release",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Make the first submission private. Once it's public you can't go back to private.",
+     "quote": "you can't choose Private audience in a later submission",
+     "url": "https://learn.microsoft.com/en-us/windows/uwp/publish/choose-visibility-options",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Sell through Microsoft's own checkout inside the Store version. Microsoft keeps 12%. Players can still spend what they bought on your site.",
+     "quote": "The following products are required to use the Microsoft Store in-product purchase APIs for the purchase of digital goods and services.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "also": {
+      "quote": "Twelve percent (12%) of Net Receipts for any Games",
+      "url": "https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/store/documents/legal/ada/fy26/MS.Store.ADAv8.11.US.EN.pdf"
+     },
+     "cell": "Switch to Microsoft's",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-point",
+     "topic": "Links",
+     "when": {
+      "sells": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Take out anything in the Store version that sends players to your own checkout.",
+     "quote": "it must not direct users to a purchase mechanism other than the Microsoft Store in-product purchase API",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-odds",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Show the odds of every item before the purchase.",
+     "quote": "you must disclose the odds of receiving each item to customers prior to purchase",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "cell": "Show odds",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-pack",
+     "topic": "Build",
+     "when": {},
+     "effect": "change",
+     "size": 1,
+     "do": "Package the site as an installable web app. New content then goes live from your own server. Only a new name, icon or other app setting needs a new submission.",
+     "quote": "Generally, when you update your PWA code, you don't need to create a new app package and submit it to the Microsoft Store again.",
+     "url": "https://learn.microsoft.com/en-us/microsoft-edge/progressive-web-apps/how-to/microsoft-store",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-posts",
+     "topic": "Players",
+     "when": {
+      "player_content": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Publish rules for what players can post or show, and give them a way to report it.",
+     "quote": "Provide a means for users to report inappropriate, illegal, or harmful UGC within the product",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-demo",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Your login can stay. Give the reviewers a working test account.",
+     "quote": "If your product requires login credentials, provide us with a working demo account using the Notes for certification field.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "cell": "Stays",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-owner",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "The company that owns the web address has to be the publisher.",
+     "quote": "Products submitted as web apps must be published by the domain or website owner.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-age",
+     "topic": "Age rating",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Answer the age rating questions, slots and random items included.",
+     "quote": "You must obtain an age rating for your product when you submit it in Partner Center.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-time",
+     "topic": "Review",
+     "when": {},
+     "effect": "info",
+     "size": 0,
+     "do": "Review takes up to three business days.",
+     "quote": "This process can take up to three business days.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/pwa/app-certification-process",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "The rules only limit gambling with real-world winnings. They don't mention slots played with game money.",
+     "quote": "Real-world gambling includes any payout of winnings which can be converted into items of real-world value.",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": false,
+     "cell": "No rule found",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-listing",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Say in the listing what kinds of items you sell and the range of prices.",
+     "quote": "must provide information about the types of in-product purchases offered and the range of prices",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "microsoft-store-privacy",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Have a privacy policy, since you hold email addresses.",
+     "quote": "you must maintain a privacy policy",
+     "url": "https://learn.microsoft.com/en-us/windows/apps/publish/store-policies",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [],
+    "say": "More than 250 million users a month. No published figure found for who they are.",
+    "source": "Microsoft, December 2025",
+    "url": "https://blogs.windows.com/windowsdeveloper/2025/12/18/2025-in-review-how-we-elevated-the-microsoft-store-experience/"
+   }
+  },
+  {
+   "key": "google-play",
+   "name": "Google Play",
+   "what": "An Android app that opens your web game",
+   "rules": [
+    {
+     "id": "google-play-account",
+     "topic": "Account",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Open a company account, which needs a D-U-N-S number. A personal account opened after November 13, 2023 has to run a test with 12 people for 14 days first.",
+     "quote": "Developers with personal accounts created after November 13, 2023, must run a closed test",
+     "url": "https://support.google.com/googleplay/android-developer/answer/14151465?hl=en",
+     "sure": true,
+     "first": true,
+     "also": {
+      "quote": "To create a developer account for an organisation, you must provide a D-U-N-S number.",
+      "url": "https://support.google.com/googleplay/android-developer/answer/13634885?hl=en-IN"
+     },
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-sell-us",
+     "topic": "Payments",
+     "when": {
+      "sells": true,
+      "outside_checkout": true
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "To keep your own checkout for US players, enrol in Google's US program and report each sale within 24 hours. This rests on a US court order. Google and Epic dropped their request to change it in July 2026, but check it again before you build.",
+     "quote": "in lieu of or alongside Google Play Billing.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/16497028?hl=en",
+     "sure": true,
+     "also": {
+      "quote": "the Ninth Circuit upheld changes to Android and Google Play in an injunction",
+      "url": "https://support.google.com/googleplay/android-developer/answer/15582165?hl=en"
+     },
+     "cell": "Yours can stay in the US",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-fee",
+     "topic": "Payments",
+     "when": {
+      "sells": true,
+      "outside_checkout": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "Google still charges on those US sales: for items, 10% of the first $1 million a year, then 20% for new installs or 25% for existing ones.",
+     "quote": "First $1M annual earnings",
+     "url": "https://support.google.com/googleplay/android-developer/answer/16497028?hl=en",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-sell-world",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "In countries with no program of their own, use Google's own billing.",
+     "quote": "must use Google Play's billing system for those transactions unless Section 3, 8, or 9 applies.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9858738?hl=en",
+     "sure": true,
+     "cell": "Switch to Google's",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-odds",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Show the odds close to the buy button, before the purchase.",
+     "quote": "must clearly disclose the odds of receiving those items in advance of, and in close and timely proximity to, that purchase.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9858738?hl=en",
+     "sure": true,
+     "cell": "Show odds",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-delete",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Let players delete their account inside the app and from a web page.",
+     "quote": "provide users with an in-app path to delete their app accounts and associated data",
+     "url": "https://support.google.com/googleplay/android-developer/answer/13327111?hl=en",
+     "sure": true,
+     "cell": "Stays",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-demo",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Your login can stay. Give the reviewers sign-in details that keep working.",
+     "quote": "accessible at all times, reusable, and valid regardless of user location.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/15748846?hl=en",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-phones",
+     "topic": "Phones",
+     "when": {
+      "on_phones": false
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Make the game work well by touch on a phone. An app with little use on a phone is refused.",
+     "quote": "do not have the basic degree of adequate utility as mobile apps",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9898783?hl=en",
+     "sure": false,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-posts",
+     "topic": "Players",
+     "when": {
+      "player_content": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Moderate what players post or show, and get them to accept your rules first.",
+     "quote": "implement robust, effective, and ongoing UGC moderation",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9876937?hl=en",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-report",
+     "topic": "Players",
+     "when": {
+      "player_content": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Add reporting and blocking inside the app.",
+     "quote": "an in-app system for reporting and blocking objectionable UGC and users",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9876937?hl=en",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-chat",
+     "topic": "Chat",
+     "when": {
+      "chat": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Moderate the chat all the time, get players to accept your rules first, and let them report and block.",
+     "quote": "implement robust, effective, and ongoing UGC moderation",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9876937?hl=en",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-pack",
+     "topic": "Build",
+     "when": {},
+     "effect": "change",
+     "size": 2,
+     "do": "Package the site as an Android app, published by the site's owner.",
+     "quote": "provide a webview of a website without permission from the website owner or administrator.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9899034?hl=en",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "No ban found on slots that use game money and pay no real prize, but Google doesn't say they're allowed. Keep children out of the target audience, show no gambling ads, and get a rating certificate before offering it in Korea.",
+     "quote": "Any game with simulated gambling functionality is considered unsuitable for minors younger than 19.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/6223646",
+     "sure": true,
+     "cell": "No ban found",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-review",
+     "topic": "Review",
+     "when": {},
+     "effect": "info",
+     "size": 0,
+     "do": "Updates are reviewed. For some accounts that takes seven days or longer. New content from your own server probably needs no new version.",
+     "quote": "review times of up to seven days or longer in exceptional cases.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9859751?hl=en",
+     "sure": false,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-sell-abroad",
+     "topic": "Payments",
+     "when": {
+      "sells": true,
+      "outside_checkout": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "In the UK, the EEA, Australia and Japan you can offer your own checkout beside Google's, never instead of it.",
+     "quote": "You must offer users a choice of Google Play Billing alongside with either alternative billing within the app",
+     "url": "https://support.google.com/googleplay/android-developer/answer/17161464",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-brazil",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "Brazil bans paid random items in games children are likely to use.",
+     "quote": "loot boxes in games aimed at children and adolescents or likely to be accessed by them.",
+     "url": "https://support.google.com/googleplay/android-developer/answer/6223646",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "google-play-rating",
+     "topic": "Age rating",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Fill in Google's age rating questions and add a privacy policy link.",
+     "quote": "fill out a rating questionnaire in Google Play Console",
+     "url": "https://support.google.com/googleplay/android-developer/answer/9859655",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [
+     "women",
+     "men",
+     "under_25",
+     "25_44",
+     "45_plus"
+    ],
+    "say": "80% of US players play on mobile, and it leads in every age group. Worldwide, 64% of women who play use mobile, against 46% of men. That's all phones, iPhones included, not Google Play alone.",
+    "source": "ESA Essential Facts 2026 and its 2025 global report",
+    "url": "https://www.theesa.com/two-thirds-of-americans-play-video-games-every-week-according-tonew-report-from-the-entertainment-software-association/",
+    "also": "https://gamedevreports.substack.com/p/esa-global-video-games-report-2025?open=false"
+   }
+  },
+  {
+   "key": "steam",
+   "name": "Steam",
+   "what": "A desktop version players download",
+   "rules": [
+    {
+     "id": "steam-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Sell through the Steam Wallet inside the Steam version.",
+     "quote": "so Steam customers can only make purchases from the Steam Wallet.",
+     "url": "https://partner.steamgames.com/doc/features/microtransactions",
+     "sure": true,
+     "cell": "Switch to Steam's",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-links",
+     "topic": "Links",
+     "when": {
+      "sells": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Take out links to your own checkout or to other stores.",
+     "quote": "We ask that you make sure that Steam Wallet is supported, and that you don't link to other stores or payment methods.",
+     "url": "https://partner.steamgames.com/doc/store/review_process",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-desktop",
+     "topic": "Build",
+     "when": {},
+     "effect": "change",
+     "size": 4,
+     "do": "Build a desktop version for every system you list. I found no published rule about browser games.",
+     "quote": "Every platform needs a working build",
+     "url": "https://partner.steamgames.com/doc/store/review_process",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-ads",
+     "topic": "Ads",
+     "when": {
+      "own_ads": true
+     },
+     "effect": "cut",
+     "size": 3,
+     "do": "Remove all paid ads, rewarded video included.",
+     "quote": "nor are advertising models supported in games distributed on Steam.",
+     "url": "https://partner.steamgames.com/doc/marketing/advertising",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-login",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Your login can stay if the store page says so. Give the reviewers a test account.",
+     "quote": "If players need a non-Steam account for all or part of your game, it is required that you disclose it",
+     "url": "https://partner.steamgames.com/doc/store/review_process",
+     "sure": true,
+     "cell": "Stays",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-fee",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Pay $100 for the game.",
+     "quote": "you will need to pay a $100 USD (or equivalent) fee for each product you wish to distribute on Steam.",
+     "url": "https://partner.steamgames.com/doc/gettingstarted/onboarding",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-wait",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "If this is one of your first few Steam games, plan for 21 days between paying and release, with a coming-soon page up for two weeks.",
+     "quote": "A 21-day waiting period between when you paid the app fee and when you can release that game.",
+     "url": "https://partner.steamgames.com/doc/gettingstarted/onboarding",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-odds",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "No rule found on odds. Steam's own chest items show what can drop.",
+     "quote": "This will display the potential item drops in the item description.",
+     "url": "https://partner.steamgames.com/doc/features/inventory/schema",
+     "sure": false,
+     "cell": "No rule found",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "I found no published rule about slots.",
+     "quote": "",
+     "url": "https://partner.steamgames.com/doc/gettingstarted/contentsurvey",
+     "sure": false,
+     "cell": "No rule found",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "steam-germany",
+     "topic": "Age rating",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Fill in Steam's age rating questions. Without a rating the game doesn't show in Germany.",
+     "quote": "Steam will no longer display games to customers in Germany if the game is missing a valid age rating.",
+     "url": "https://partner.steamgames.com/doc/gettingstarted/contentsurvey/germany",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [
+     "men",
+     "under_25",
+     "25_44"
+    ],
+    "say": "A typical game in one survey of 16,000 Steam players was 80% men, and a game's average player was usually 25 to 35.",
+    "source": "GameDiscoverCo survey",
+    "url": "https://newsletter.gamediscover.co/p/how-do-pc-player-demographics-change"
+   },
+   "copy": "read from a stored copy with no date on it"
+  },
+  {
+   "key": "facebook",
+   "name": "Facebook Instant Games",
+   "what": "A rebuilt version that runs inside Facebook",
+   "rules": [
+    {
+     "id": "facebook-partner",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Get the company accepted as a Meta partner first. Meta says one to four weeks, and you can't launch without it. After a no you wait 180 days and must show the business has changed, so settle your questions before you apply.",
+     "quote": "Approval can take one to four weeks, and you cannot launch without it.",
+     "url": "https://developers.facebook.com/documentation/games/launch/reviews/overview",
+     "sure": true,
+     "early": true,
+     "also": {
+      "quote": "You may resubmit after 180 days",
+      "url": "https://developers.facebook.com/documentation/games/launch/approved-partner-program.md"
+     },
+     "time": "one to four weeks",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-build",
+     "topic": "Build",
+     "when": {},
+     "effect": "change",
+     "size": 3,
+     "do": "Rebuild the game as a package that Facebook hosts, using its current game kit.",
+     "quote": "Every Instant Game bundle (ZIP file) must include a configuration file called `fbapp-config.json` at the root of the bundle.",
+     "url": "https://developers.facebook.com/documentation/games/build/bundle-configuration",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Sell through Meta's own payments, which keeps 30% and must approve your items before you can sell.",
+     "quote": "Use only Meta-owned APIs as described in our Developer Docs to process all in-game purchases",
+     "url": "https://developers.facebook.com/devpolicy/",
+     "sure": true,
+     "also": {
+      "quote": "Facebook takes a 30% revenue share on in-app purchases",
+      "url": "https://developers.facebook.com/documentation/games/build/faq.md"
+     },
+     "cell": "Switch to Meta's",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-login",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Drop your own login. Facebook signs players in, and the game may not ask for an email address.",
+     "quote": "Don’t request or collect personal or other sensitive data from users in your Instant Game.",
+     "url": "https://developers.facebook.com/devpolicy/",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-links",
+     "topic": "Links",
+     "when": {
+      "links_out": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Remove links that lead out of the game.",
+     "quote": "Don't use a third party ad provider or include any other links to content off your game.",
+     "url": "https://developers.facebook.com/devpolicy/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-ads",
+     "topic": "Ads",
+     "when": {
+      "own_ads": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Use only Meta's ads.",
+     "quote": "If you want to include ads within your game, only use the Games Ads API.",
+     "url": "https://developers.facebook.com/devpolicy/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-server",
+     "topic": "Your servers",
+     "when": {
+      "own_server": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Get your server addresses added to the game's allowed list.",
+     "quote": "add those domains to the Content Security Policy configuration in the App Dashboard",
+     "url": "https://developers.facebook.com/documentation/games/build/zero-permissions/overview.md",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-friends",
+     "topic": "Players",
+     "when": {
+      "player_content": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "If friends can visit or see each other, rebuild that part. The game can't read names or photos, but Meta can show them on top.",
+     "quote": "Player names and profile pictures are not directly accessible to your game code.",
+     "url": "https://developers.facebook.com/documentation/games/build/zero-permissions/faq",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-phones",
+     "topic": "Phones",
+     "when": {
+      "on_phones": false
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Make the game work in the Facebook app on iPhone and Android.",
+     "quote": "The game should work on all supported platforms:",
+     "url": "https://developers.facebook.com/documentation/games/launch/reviews/quality-guidelines.md",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-zip",
+     "topic": "Size",
+     "when": {
+      "total_mb": ">400"
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Get the package under 400 MB.",
+     "quote": "The maximum bundle size is 400 MB",
+     "url": "https://developers.facebook.com/documentation/games/launch/upload-bundle.md",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-load",
+     "topic": "Size",
+     "when": {
+      "first_load_mb": ">5"
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Meta recommends a first load under 5 MB. Over 30 seconds to load counts as a serious fault.",
+     "quote": "Keep your initial bundle under 5 MB and lazy-load additional assets after the game has started.",
+     "url": "https://developers.facebook.com/documentation/games/build/faq.md",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask Meta whether it will accept the slots. It says they may pass, with extra checks.",
+     "quote": "Simulated casino games (where no real money is at stake) may be acceptable but are subject to additional scrutiny.",
+     "url": "https://developers.facebook.com/documentation/games/launch/reviews/quality-guidelines.md",
+     "sure": false,
+     "cell": "Ask",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-oldapp",
+     "topic": "Old Facebook players",
+     "when": {
+      "was_facebook_game": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask Meta whether your old app and its players can still be carried over. The published dates have passed.",
+     "quote": "Web Games can migrate to Instant Games with the same App ID.",
+     "url": "https://developers.facebook.com/blog/post/2025/07/31/web-and-instant-games-changes/",
+     "sure": false,
+     "soft": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-odds",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Show the odds. Meta lists loot boxes as something you can sell and has no odds rule I could find, but players must know what they're buying.",
+     "quote": "Players should know exactly what they are buying before they confirm the purchase.",
+     "url": "https://developers.facebook.com/documentation/games/launch/reviews/quality-guidelines.md",
+     "sure": false,
+     "cell": "No odds rule found",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-updates",
+     "topic": "Updates",
+     "when": {},
+     "effect": "info",
+     "size": 0,
+     "do": "New content doesn't need a new review.",
+     "quote": "Minor updates (bug fixes, content additions, balance changes) do not require re-review.",
+     "url": "https://developers.facebook.com/documentation/games/build/faq.md",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "facebook-id",
+     "topic": "Login",
+     "when": {
+      "own_login": true,
+      "own_server": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Match players to your server with the signed ID that Facebook gives the game.",
+     "quote": "to authenticate requests from the game client to your server",
+     "url": "https://developers.facebook.com/documentation/games/build/faq.md",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [
+     "women",
+     "25_44",
+     "45_plus"
+    ],
+    "say": "77% of US women and 71% of US adults aged 50 to 64 use Facebook. That's Facebook as a whole, not its games.",
+    "source": "Pew Research Center survey, January to June 2026",
+    "url": "https://www.pewresearch.org/internet/fact-sheet/social-media/"
+   },
+   "copy": "read from a stored copy of the page made in October 2026"
+  },
+  {
+   "key": "crazygames",
+   "name": "CrazyGames",
+   "what": "Your web game on their games site",
+   "rules": [
+    {
+     "id": "crazygames-guest",
+     "topic": "Login",
+     "when": {
+      "guest_play": false
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Let people start playing as a guest.",
+     "quote": "You should always allow the user to start playing as Guest, as main scenario.",
+     "url": "https://docs.crazygames.com/requirements/account-integration/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-login",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Drop email and Facebook login there. Sign CrazyGames players in to your accounts automatically. You may let people bring an existing account across.",
+     "quote": "Logging out in the game and allowing login with external login options (e.g. Facebook, Google, email) is not allowed.",
+     "url": "https://docs.crazygames.com/requirements/account-integration/",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask to be invited to sell. Purchases are by invitation, after the full launch.",
+     "quote": "In-game purchases are an invite only feature.",
+     "url": "https://docs.crazygames.com/sdk/in-game-purchases/",
+     "sure": true,
+     "cell": "By invitation",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-xsolla",
+     "topic": "Payments",
+     "when": {
+      "sells": true,
+      "outside_checkout": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Sell through CrazyGames' own Xsolla account, not yours.",
+     "quote": "In-game purchases are only available for invited games and always have to be handled through the CrazyGames Xsolla account.",
+     "url": "https://docs.crazygames.com/resources/partners/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-odds",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask whether paid random items can stay. Their purchases page allows them outside a few countries, but the game must fit PEGI 12, and PEGI now gives games with them a 16.",
+     "quote": "Your game must be PEGI 12 compliant.",
+     "url": "https://docs.crazygames.com/requirements/gameplay/",
+     "sure": false,
+     "also": {
+      "quote": "If users are able to pay for random items or card packs then there needs to be a PEGI 16 rating.",
+      "url": "https://better-internet-for-kids.europa.eu/sites/default/files/2026-06/PEGI%2025th%20June.pdf"
+     },
+     "cell": "Ask",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Expect a no, so ask first. No rule names slots, but the game must fit PEGI 12, and casino-style games are usually rated higher.",
+     "quote": "Your game must be PEGI 12 compliant.",
+     "url": "https://docs.crazygames.com/requirements/gameplay/",
+     "sure": false,
+     "cell": "Expect a no",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-chat",
+     "topic": "Chat",
+     "when": {
+      "chat": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Moderate the chat, and switch it off for players who have it off.",
+     "quote": "We require you to add chat moderation.",
+     "url": "https://docs.crazygames.com/requirements/multiplayer/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-posts",
+     "topic": "Players",
+     "when": {
+      "player_content": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Moderate anything players make and show to others.",
+     "quote": "Moderation is also required if your game involves User Generated Content like uploading custom images or drawings.",
+     "url": "https://docs.crazygames.com/requirements/multiplayer/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-ads",
+     "topic": "Ads",
+     "when": {
+      "own_ads": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Use only CrazyGames' ads.",
+     "quote": "Only ads served through our SDK are allowed, refer to our Advertisement requirements.",
+     "url": "https://docs.crazygames.com/requirements/intro/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-links",
+     "topic": "Links",
+     "when": {
+      "links_out": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Remove app store links and any link to a playable web version. Discord and company site links can stay in the menu.",
+     "quote": "allowed on the game menu only as long they don't lead directly to a playable web version",
+     "url": "https://docs.crazygames.com/requirements/gameplay/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-first",
+     "topic": "Size",
+     "when": {
+      "first_load_mb": ">50"
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Get the first download to 50 MB or less, or 20 MB for their phone home page.",
+     "quote": "The game must have an initial download size ≤ 50MB.",
+     "url": "https://docs.crazygames.com/requirements/technical/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-total",
+     "topic": "Size",
+     "when": {
+      "total_mb": ">250"
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Get the whole game to 250 MB and 1,500 files or less, or 50 MB if their kit isn't built in.",
+     "quote": "A maximum total file size of 250MB is allowed.",
+     "url": "https://docs.crazygames.com/requirements/technical/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-trial",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Start with a limited launch of 7 to 21 days that earns nothing.",
+     "quote": "Monetization (video ads, banners, in-game purchases) is disabled.",
+     "url": "https://docs.crazygames.com/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-same",
+     "topic": "Updates",
+     "when": {},
+     "effect": "info",
+     "size": 0,
+     "do": "Updates must reach CrazyGames no later than anywhere else.",
+     "quote": "when available but in no event later than they are provided to any other third party",
+     "url": "https://files.crazygames.com/documents/developer_terms_20250818.pdf",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-guests-buy",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "Guests can't buy. Players have to sign in with CrazyGames first.",
+     "quote": "Guest users should not be able to purchase items.",
+     "url": "https://docs.crazygames.com/sdk/in-game-purchases/",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "crazygames-countries",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "Paid random items can't be sold in Belgium, China, the Netherlands, Serbia or Slovakia, nor in Taiwan or South Korea without shown odds. Japan has conditions.",
+     "quote": "the following territories are subject to sales restrictions:",
+     "url": "https://docs.crazygames.com/sdk/in-game-purchases/",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [
+     "under_25"
+    ],
+    "say": "About 30 million players a month, and a third of visits from people aged 18 to 24, both in 2023. No figure found for women or older players.",
+    "source": "Conduit, November 2023",
+    "url": "https://news.conduit.gg/p/gen-alphas-favorite-game-store-is"
+   }
+  },
+  {
+   "key": "discord",
+   "name": "Discord Activities",
+   "what": "A version that runs inside Discord",
+   "rules": [
+    {
+     "id": "discord-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true,
+      "sells": true,
+      "company_country": [
+       "US",
+       "UK",
+       "EU"
+      ]
+     },
+     "effect": "cut",
+     "size": 2,
+     "do": "Take out the slots. Discord bars earning money from simulated casinos.",
+     "quote": "Simulated casinos and their games",
+     "url": "https://support.discord.com/hc/en-us/articles/10575066024983-Monetization-Policy",
+     "sure": false,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-gamb",
+     "topic": "Random paid items",
+     "when": {
+      "random_paid": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask whether paid random items count as gambling-like. If they do, the game can't be found in Discord's own listings.",
+     "quote": "Gambling-adjacent or addictive behavior",
+     "url": "https://support-dev.discord.com/hc/en-us/articles/9489299950487-App-Discovery-Content-Requirements-Policy",
+     "sure": false,
+     "cell": "Ask",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-login",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Sign players in with Discord and link that to their existing account. Apps may not ask Discord users for passwords or other credentials, which probably rules out your own login form.",
+     "quote": "Under no circumstances may you or your Application request or attempt to obtain login credentials from Discord users.",
+     "url": "https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy",
+     "sure": false,
+     "cell": "Use Discord's",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true,
+      "company_country": [
+       "US",
+       "UK",
+       "EU"
+      ]
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Also sell through Discord, at a price no higher than on your own checkout. Your checkout can stay. Discord's checkout works on the web only, not in its phone apps.",
+     "quote": "support purchase of such features or capabilities through Discord's Premium Apps products",
+     "url": "https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy",
+     "sure": true,
+     "cell": "Add Discord's",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-region",
+     "topic": "Payments",
+     "when": {
+      "sells": true,
+      "company_country": [
+       "OTHER"
+      ]
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "Discord only sells for companies based in the US, UK or EU. Until your country is added you keep your own checkout and don't have to use Discord's.",
+     "quote": "Premium Apps is not currently available outside of these regions.",
+     "url": "https://docs.discord.com/developers/monetization/enabling-monetization",
+     "sure": true,
+     "cell": "Yours can stay",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-server",
+     "topic": "Your servers",
+     "when": {
+      "own_server": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Send all traffic through Discord's proxy.",
+     "quote": "All network traffic is routed through the Discord Proxy for various security reasons.",
+     "url": "https://docs.discord.com/developers/activities/development-guides/networking",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-young",
+     "topic": "Age",
+     "when": {},
+     "effect": "change",
+     "size": 1,
+     "do": "Make it suitable for players under 18, or label it age-restricted, which keeps it out of Discord's listings.",
+     "quote": "you will make sure your Application is appropriate for users under the age of 18",
+     "url": "https://support-dev.discord.com/hc/en-us/articles/8563934450327-Discord-Developer-Policy",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-verify",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Verify the app and prove who owns the developer team. Until then it only opens in small servers of fewer than 25 people.",
+     "quote": "the owner of the development team which owns the app will need to verify their identity through Stripe.",
+     "url": "https://support-dev.discord.com/hc/en-us/articles/23926564536471-How-Do-I-Get-My-App-Verified",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-phones",
+     "topic": "Phones",
+     "when": {},
+     "effect": "info",
+     "size": 0,
+     "do": "Phones are optional. You choose when to switch them on.",
+     "quote": "By default, your Activity will be launchable on web/desktop.",
+     "url": "https://docs.discord.com/developers/activities/development-guides/mobile",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "discord-listing",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "cut",
+     "size": 2,
+     "do": "Take out the slots. Discord's listings bar gambling-like content, and its monetization policy bars earning from simulated casinos.",
+     "quote": "Gambling-adjacent or addictive behavior",
+     "url": "https://support-dev.discord.com/hc/en-us/articles/9489299950487-App-Discovery-Content-Requirements-Policy",
+     "sure": true,
+     "also": {
+      "quote": "Simulated casinos and their games",
+      "url": "https://support.discord.com/hc/en-us/articles/10575066024983-Monetization-Policy"
+     },
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [
+     "men",
+     "under_25",
+     "25_44"
+    ],
+    "say": "77% of US console and PC players who use Discord are men, and 88% are Gen Z or Millennials.",
+    "source": "YouGov",
+    "url": "https://yougov.com/en-us/articles/54508-how-discord-gamers-differ-from-general-gamers-in-the-us"
+   }
+  },
+  {
+   "key": "poki",
+   "name": "Poki",
+   "what": "Your web game on their games site",
+   "rules": [
+    {
+     "id": "poki-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "cut",
+     "size": 3,
+     "do": "Remove everything you sell for real money, shop screens included. The game would earn from Poki's ads, or a one-time fee.",
+     "quote": "In-app purchases are not available.",
+     "url": "https://developers.poki.com/guide/requirements-quality",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "cut",
+     "size": 2,
+     "do": "Take out the slots. Gambling is on the list of content Poki won't accept.",
+     "quote": "Cheating, gambling, alcohol, tobacco, or other offensive material",
+     "url": "https://developers.poki.com/guide/content-player-safety",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-chat",
+     "topic": "Chat",
+     "when": {
+      "chat": true
+     },
+     "effect": "cut",
+     "size": 1,
+     "do": "Take out the chat.",
+     "quote": "Chat systems aren't allowed.",
+     "url": "https://developers.poki.com/guide/external-resources-policy",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-login",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Drop email and Facebook login. Use Poki's accounts, offered after play starts.",
+     "quote": "No email-based logins, no Google or Facebook sign-in.",
+     "url": "https://developers.poki.com/guide/external-resources-policy",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-server",
+     "topic": "Your servers",
+     "when": {
+      "own_server": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask Poki to approve your server addresses. They are blocked by default.",
+     "quote": "To reduce privacy risk and overhead, Poki blocks all external requests by default.",
+     "url": "https://developers.poki.com/guide/external-resources-policy",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-exclusive",
+     "topic": "Exclusivity",
+     "when": {
+      "other_web_sites": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask whether your own site counts. An exclusive deal keeps the game off other web portals, Discord and YouTube Playables, for five years by default. Games already elsewhere can ask for a one-time fee instead.",
+     "quote": "By default, exclusive deals run for 5 years.",
+     "url": "https://developers.poki.com/guide/revenue-deal-types",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-phones",
+     "topic": "Phones",
+     "when": {
+      "on_phones": false
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Make the game work on phones and tablets.",
+     "quote": "On mobile, cover the full screen in portrait or landscape, or both for the best experience.",
+     "url": "https://developers.poki.com/guide/requirements-quality",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-load",
+     "topic": "Size",
+     "when": {
+      "first_load_mb": ">5"
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Poki advises a first load of up to 5 MB and 8 MB in all.",
+     "quote": "for a good web game the initial download should not exceed 5MB and 8MB in total.",
+     "url": "https://developers.poki.com/guide/web-engine",
+     "sure": false,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-ads",
+     "topic": "Ads",
+     "when": {
+      "own_ads": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Use only Poki's ads.",
+     "quote": "Poki's SDK handles ads, so no other ad systems are allowed.",
+     "url": "https://developers.poki.com/guide/requirements-quality",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-links",
+     "topic": "Links",
+     "when": {
+      "links_out": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Cut links that lead out, or send any you keep through Poki's own link function. Their page says both, so ask.",
+     "quote": "Remove splash screens and outgoing links; your studio logo is welcome on the loading screen.",
+     "url": "https://developers.poki.com/guide/requirements-quality",
+     "sure": false,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-entry",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Poki picks each game by hand.",
+     "quote": "Every game on Poki is hand-picked.",
+     "url": "https://developers.poki.com/guide/working-with-poki",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-time",
+     "topic": "Review",
+     "when": {},
+     "effect": "info",
+     "size": 0,
+     "do": "Final review takes one to two weeks. Poki says agreement to full release takes about two to three months.",
+     "quote": "the road from agreement to global release takes roughly 2 to 3 months.",
+     "url": "https://developers.poki.com/guide/how-testing-works",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "poki-privacy",
+     "topic": "Your servers",
+     "when": {
+      "own_server": true
+     },
+     "effect": "step",
+     "size": 0,
+     "do": "Link a public privacy policy inside the game.",
+     "quote": "hosted on a live webpage accessible to all players, linked inside the game",
+     "url": "https://developers.poki.com/guide/external-resources-policy",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [],
+    "say": "More than 100 million players a month. No published figure found for age or gender.",
+    "source": "Poki, State of Web Gaming 2026",
+    "url": "https://poki.com/blog/state-of-web-gaming-report-2026"
+   },
+   "copy": "read from a stored copy with no date on it"
+  },
+  {
+   "key": "youtube",
+   "name": "YouTube Playables",
+   "what": "A small version that runs inside YouTube",
+   "rules": [
+    {
+     "id": "youtube-sell",
+     "topic": "Payments",
+     "when": {
+      "sells": true
+     },
+     "effect": "cut",
+     "size": 3,
+     "do": "Remove everything you sell for real money. YouTube has no purchases there yet, only ad income.",
+     "quote": "Game MUST NOT offer in-app purchases of any kind using off-platform services.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_monetization",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-server",
+     "topic": "Your servers",
+     "when": {
+      "own_server": true
+     },
+     "effect": "cut",
+     "size": 3,
+     "do": "Cut the game off from your own servers. It may not contact them. YouTube is trying remote data with a few chosen games, so you could ask to join.",
+     "quote": "Playables must not make any external calls at this time.",
+     "url": "https://developers.google.com/youtube/gaming/playables/support/certification_faq",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-login",
+     "topic": "Login",
+     "when": {
+      "own_login": true
+     },
+     "effect": "cut",
+     "size": 3,
+     "do": "Take out the login. Nothing that looks like one is allowed.",
+     "quote": "Playables content MUST NOT display any graphical content resembling or functioning as a login or account creation screen.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_privacydata",
+     "sure": true,
+     "cell": "Must go",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-links",
+     "topic": "Links",
+     "when": {
+      "links_out": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Remove links that lead out of the game.",
+     "quote": "Game MUST NOT display clickable links that take users directly to external content, such as other sites or games.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_design",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-ads",
+     "topic": "Ads",
+     "when": {
+      "own_ads": true
+     },
+     "effect": "change",
+     "size": 1,
+     "do": "Use only YouTube's ads.",
+     "quote": "Game MUST NOT display in-game advertising of any kind using off-platform services.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_monetization",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-first",
+     "topic": "Size",
+     "when": {
+      "first_load_mb": ">=30"
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Get the first download under 30 MB.",
+     "quote": "Game initial bundle size MUST be less than 30 MiB.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_stability",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-total",
+     "topic": "Size",
+     "when": {
+      "total_mb": ">=250"
+     },
+     "effect": "change",
+     "size": 2,
+     "do": "Get the whole game under 250 MB.",
+     "quote": "By default, the game total bundle size MUST be less than 250 MiB.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_stability",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-phones",
+     "topic": "Phones",
+     "when": {
+      "on_phones": false
+     },
+     "effect": "change",
+     "size": 3,
+     "do": "Make the game work in the YouTube app on phones, in any screen shape.",
+     "quote": "Playables MUST be compatible with the YouTube app on Android and iOS.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_stability",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-slots",
+     "topic": "Slots",
+     "when": {
+      "slots": true
+     },
+     "effect": "ask",
+     "size": 0,
+     "do": "Ask whether slots can stay. YouTube limits videos showing social casinos by age, and Playables must suit ages 13 and up.",
+     "quote": "Content that facilitates access to, promotes, or depicts online gambling",
+     "url": "https://support.google.com/youtube/answer/9229611?hl=en",
+     "sure": false,
+     "cell": "Ask",
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-entry",
+     "topic": "Entry",
+     "when": {},
+     "effect": "step",
+     "size": 0,
+     "do": "Publishing is by invitation. Ask through YouTube's interest form.",
+     "quote": "fill out the Playables interest form",
+     "url": "https://developers.google.com/youtube/gaming/playables/developer_portal",
+     "sure": true,
+     "checked": "2026-12-22"
+    },
+    {
+     "id": "youtube-personal",
+     "topic": "Players",
+     "when": {
+      "own_login": true
+     },
+     "effect": "info",
+     "size": 0,
+     "do": "The game may not ask for names, usernames, ages or passwords.",
+     "quote": "Playables content MUST NOT prompt the user to enter, or in any way collect, personal information.",
+     "url": "https://developers.google.com/youtube/gaming/playables/certification/requirements_privacydata",
+     "sure": true,
+     "checked": "2026-12-22"
+    }
+   ],
+   "players": {
+    "match": [
+     "women",
+     "men",
+     "under_25",
+     "25_44",
+     "45_plus"
+    ],
+    "say": "83% of US women and 85% of US adults aged 50 to 64 use YouTube. That's YouTube as a whole, not its games.",
+    "source": "Pew Research Center survey, January to June 2026",
+    "url": "https://www.pewresearch.org/internet/fact-sheet/social-media/"
+   }
+  }
+ ]
+}

@@ -1,0 +1,129 @@
+"""Run: python3 -m unittest discover tests"""
+import json, os, re, subprocess, sys, tempfile, unittest
+HERE = os.path.dirname(os.path.abspath(__file__))
+S = os.path.join(HERE, "../plugins/clayhouse-game-desk/skills/change-record/scripts/record.py")
+PLAN = dict(title="Move the first gate from level 30 to 40", change="First gate at level 40, not 30", why="Fewer players hit a wall early",
+    who="All new players", compare="players", measure="Day-7 return", kind="share", better="higher", today="19.0%", prediction="no worse than 0.5",
+    unclear="undo", start="2027-01-04", decide_on="2027-02-01", stop_rule="Day-1 return falls 3 points", undo_how="Set gate back to 30",
+    per_group="45,000", can_see="Yes, in four weeks", guardrails="Day-1 return, rounds played", holdout="None, one-way change", tried_before="Nothing on record", owner="Sam", approved_by="Sam, 2027-01-03")
+
+class T(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.mkdtemp(); self.f = os.path.join(self.d, "change-record.md")
+    def run_(self, *a, today="2027-02-01"):
+        r = subprocess.run([sys.executable, S, *map(str, a), "--file", self.f, "--today", today], capture_output=True, text=True)
+        self.assertEqual(r.stderr, "")
+        return r.returncode, r.stdout
+    def js(self, o):
+        p = os.path.join(self.d, "x.json"); 
+        with open(p, "w") as f: json.dump(o, f)
+        return p
+    def approve(self, **k):
+        return self.run_("approve", self.js({**PLAN, **k}), today="2027-01-03")
+    def read(self):
+        with open(self.f, encoding="utf-8") as f: return f.read()
+
+    def test_cookie_cats_published_data(self):   # 90,189 real players
+        self.assertEqual(self.approve()[0], 0)
+        c, o = self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279)
+        self.assertEqual(c, 0, o); self.assertIn(": UNDO", o); self.assertIn("-0.82 points, likely between -1.33 and -0.31", o)
+        self.assertIn("slightly off", o); self.assertIn("DECIDED 2027-02-01: UNDO", self.read())
+    def test_every_required_field(self):
+        for k in PLAN:
+            if k in ("compare", "kind", "better", "unclear"): continue
+            c, o = self.approve(**{k: ""}); self.assertEqual(c, 1, k); self.assertFalse(os.path.exists(self.f))
+    def test_bad_values(self):
+        for k in (dict(prediction="better"), dict(prediction="at least 0"), dict(prediction="no worse than -1"), dict(today="unknown"), dict(stop_rule="if it looks bad"),
+                  dict(decide_on="2027-01-08"), dict(decide_on="soon"), dict(unclear="wait"), dict(compare="gut"), dict(compare="forecast"), dict(compare="forecast", forecast="9 to 3"), dict(split="half")):
+            self.assertEqual(self.approve(**k)[0], 1, k)
+    def test_too_early(self):
+        self.approve(); c, o = self.run_("read", "C-001", "--old", 5000, 900, "--new", 5000, 1200, today="2027-01-14")
+        self.assertEqual(c, 2); self.assertIn("TOO EARLY", o); self.assertIn("Status: APPROVED", self.read())
+    def test_edited_plan_is_refused(self):
+        self.approve(); t = self.read(); open(self.f, "w").write(t.replace("no worse than 0.5", "no worse than 2.0"))
+        c, o = self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279)
+        self.assertEqual(c, 1); self.assertIn("edited after approval", o); self.assertIn("EDITED", self.run_("list")[1])
+    def test_every_line_edit_shows(self):
+        self.approve(); t = self.read(); body = t.split("approved plan -->")[1].split("<!--")[0].strip().splitlines()
+        for l in body:
+            if l.startswith("Check code"): continue
+            open(self.f, "w").write(t.replace(l, l + "x")); self.assertIn("EDITED", self.run_("list")[1], l)
+    def test_reapproved_plan_shows_against_posted_code(self):
+        self.approve(); code = re.search("Check code: (.+)", self.read())[1]; os.remove(self.f); self.approve(prediction="no worse than 2")
+        a = ("--old", 44700, 8502, "--new", 45489, 8279)
+        c, o = self.run_("read", "C-001", *a, "--code", code); self.assertEqual(c, 1); self.assertIn("replaced after approval", o)
+        self.assertEqual(self.run_("read", "C-001", *a)[0], 0)   # known limit: without the posted code this isn't caught
+    def test_judged_once(self):
+        self.approve(); a = ("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279); self.run_(*a); self.assertEqual(self.run_(*a)[0], 1)
+    def test_uneven_groups(self):
+        self.approve(); c, o = self.run_("read", "C-001", "--old", 10000, 1900, "--new", 9000, 1800); self.assertIn("NOT VALID", o)
+        self.approve(split="90/10"); self.assertNotIn("NOT VALID", self.run_("read", "C-002", "--old", 9000, 1710, "--new", 1000, 190)[1])
+    def test_gain_paths(self):
+        for new, want in ((2300, "KEEP"), (2030, "KEEP"), (1905, "UNDO"), (1990, "CAN'T TELL, so UNDO")):
+            self.setUp(); self.approve(prediction="at least 1.5"); self.assertIn(": " + want, self.run_("read", "C-001", "--old", 10000, 1900, "--new", 10000, new)[1])
+    def test_lower_is_better(self):
+        self.approve(measure="Players leaving", better="lower", prediction="at least 1"); self.assertIn(": KEEP", self.run_("read", "C-001", "--old", 10000, 2000, "--new", 10000, 1700)[1])
+    def test_average(self):
+        self.approve(kind="average", measure="Spend per player", today="1.40", prediction="at least 0.2")
+        self.assertIn("CAN'T TELL", self.run_("read", "C-001", "--old", 5000, 1.4, 9, "--new", 5000, 1.7, 11)[1])
+        self.assertEqual(self.run_("read", "C-001", "--old", 5000, 900, "--new", 5000, 1)[0], 1)
+    def test_worlds(self):
+        self.approve(compare="worlds"); p = os.path.join(self.d, "w.csv")
+        with open(p, "w") as f: f.write("group,value\n" + "".join(f"old,{x}\nnew,{x+2}\n" for x in (18, 19, 20, 19.5, 18.4)))
+        self.assertIn(": KEEP", self.run_("read", "C-001", "--worlds", p)[1])
+    def test_forecast(self):
+        self.approve(compare="forecast", forecast="18.2 to 19.6", prediction="at least 1"); c, o = self.run_("read", "C-001", "--actual", 21)
+        self.assertIn(": KEEP", o); self.assertIn("Compared with a forecast", o)
+    def test_forecast_lines_match_the_verdict(self):
+        for better in ("higher", "lower"):
+            for pred in ("no worse than 2", "no worse than 0.5", "at least 1", "at least 3"):
+                for x in (66, 69, 69.9, 70, 70.5, 71, 71.5, 72, 73, 74, 75, 75.1, 78):
+                    self.setUp(); o = self.approve(compare="forecast", forecast="71 to 73", prediction=pred, better=better, kind="average", today="72")[1]
+                    m = re.search(r"Decision lines for .+?: keep (.+?), undo (.+?), anything", o)
+                    def hit(t):
+                        n = float(re.search(r"[\d.]+", t)[0])
+                        return x > n if t.startswith("above") else x < n if t.startswith("below") else x >= n if t.endswith("higher") else x <= n
+                    want = "KEEP" if hit(m[1]) else "UNDO" if hit(m[2]) else "CAN'T TELL"
+                    self.assertIn(": " + want, self.run_("read", "C-001", "--actual", x)[1], (better, pred, x, m[0]))
+    def test_smaller_than_planned(self):
+        self.approve(per_group="91,000"); self.assertIn("44,700 in the smaller group against 91,000", self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279)[1])
+        self.assertEqual(self.approve(per_group="lots")[0], 1)
+    def test_past_and_list(self):
+        it = [dict(date="2026-09-03", title="Lights | dimmed", what_happened="Put back to old level", evidence="undone", source="changelog #45528")]
+        self.assertIn("Added 1", self.run_("past", self.js(it))[1]); self.assertIn("Added 0", self.run_("past", self.js(it))[1])
+        self.approve(); o = self.run_("list")[1]; self.assertIn("P-001", o); self.assertIn("C-001", o); self.assertIn("decide on 2027-02-01", o)
+        self.assertEqual(self.run_("read", "P-001", "--actual", 1)[0], 1)
+        self.assertEqual(self.run_("past", self.js([dict(date="x", title="y")]))[0], 1)
+    def test_words(self):
+        d = os.path.join(self.d, "pages"); os.mkdir(d)
+        def page(n, t):
+            with open(os.path.join(d, n), "w", encoding="utf-8") as f: f.write(t)
+        page("move.html", "<p>Open <b>Tank Town</b> on\n Facebook &amp; go to \u201cAccount\u201d.</p><script>closed</script>"); page("faq.md", "Can I go back? **Yes** but the web is best.")
+        self.run_("past", self.js([dict(date="2026-09-30", title="Facebook closed", what_happened="Web only", evidence="none", source="announcement"),
+                                   dict(date="2026-10-01", title="Next one", what_happened="x", evidence="none", source="y")]))
+        w = lambda *a: self.run_("words", "P-001", "--pages", d, *a)
+        self.assertEqual(w()[0], 1)
+        bad = self.js([dict(page="faq.md", says="Yes, you can", why="closed")]); c, o = w("--add", bad); self.assertEqual(c, 1); self.assertIn("aren't on faq.md", o); self.assertNotIn("still to fix", self.read())
+        good = self.js([dict(page="move.html", says='Open Tank Town on Facebook & go to "Account".', why="Closed | gone"), dict(page="faq.md", says="Can I go back? Yes", why="No longer")])
+        c, o = w("--add", good); self.assertEqual(c, 0, o); self.assertIn("2 of 2 still to fix", o); self.assertIn("2 of 2 player-facing", self.run_("list")[1])
+        page("faq.md", "Can I go back? No."); c, o = w(); self.assertIn("1 of 2 still to fix", o); self.assertIn("- [x] faq.md", self.read()); self.assertEqual(self.read().count("What players still read"), 1)
+        page("faq.md", "Can I go back? Yes"); self.assertIn("2 of 2", w()[1]); os.remove(os.path.join(d, "faq.md")); self.assertIn("Not checked this time, no copy given: faq.md", w()[1])
+        self.assertIn("## P-002 | Next one", self.read()); self.assertIn("P-002", self.run_("list")[1])
+    def test_words_on_an_approved_plan_keep_its_code(self):
+        d = os.path.join(self.d, "pages"); os.mkdir(d)
+        with open(os.path.join(d, "faq.md"), "w") as f: f.write("The gate is at level 30.")
+        self.approve(); self.run_("words", "C-001", "--pages", d, "--add", self.js([dict(page="faq.md", says="gate is at level 30", why="moved")]))
+        self.assertNotIn("EDITED", self.run_("list")[1]); self.assertIn("OVERDUE", self.run_("list", today="2027-03-01")[1])
+        self.assertIn(": UNDO", self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279)[1]); self.assertIn("1 of 1 still to fix", self.read())
+    def test_second_entry_keeps_first(self):
+        self.approve(); self.approve(title="Second"); self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279)
+        o = self.run_("list")[1]; self.assertIn("C-002 | Second | APPROVED", o); self.assertNotIn("EDITED", o)
+    def test_dated_steps_are_part_of_the_approved_plan(self):
+        self.approve(steps="Jan 12 to 25: half the players; Jan 26: if bookings fell by 5%, stop"); self.assertIn("Jan 26: if bookings fell by 5%, stop", self.read())
+        with open(self.f, encoding="utf-8") as f: t = f.read()
+        with open(self.f, "w", encoding="utf-8") as f: f.write(t.replace("fell by 5%", "fell by 15%"))
+        self.assertIn("EDITED", self.run_("list")[1]); self.assertNotIn(": KEEP", self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279)[1])
+    def test_a_yes_with_conditions_is_not_approval(self):
+        for who in ("Sam, 2027-01-03, on condition that it holds together", "Sam", "Sam, until they name someone"):
+            o = self.approve(approved_by=who); self.assertIn("Not approved", str(o)); self.assertFalse(os.path.exists(self.f))
+if __name__ == "__main__": unittest.main()
