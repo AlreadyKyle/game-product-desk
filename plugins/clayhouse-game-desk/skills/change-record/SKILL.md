@@ -28,7 +28,8 @@ Work out the best plan you'd put your name to, and answer in whatever shape suit
 - Say exactly how the main number is counted (`counted_as`): which players, which event, over what time, from which report. Two people should get the same figure from it.
 - Most live changes go to everyone at once. Then compare the weeks after with the same number of weeks before (`before_after`): whole weeks, windows fixed now, and the normal swing between such windows worked out from past weeks with `swing`. Name every holiday, sale and game event inside either window and say how it's handled; the script refuses a window with a holiday it isn't told about. If another change runs in the same weeks, say how the two will be told apart.
 - If money per player could fall while the main number rises, give it its own undo line (`guardrail_line`).
-- If the change adds a way to earn a currency, list the new sources and sinks and run `economy`. A new source with nothing taking it back out needs a sink or a stated reason.
+- If the change touches a currency at all (a bonus, a reward, a price, a wheel, a shop), list what it adds and takes away in `economy` and run it. A new source with nothing taking it back out needs a sink or a stated reason. A cut to a source (a smaller bonus) is the weaker fix for coins piling up: say what sink would do the same job and whether to try that instead.
+- Choose what happens if it's too close to call from the change itself, and say why in one line. Taking something away from players usually means undo when unsure, since the cost is theirs; a fix players asked for usually means keep.
 - Say what they need to decide, and mark every figure you assumed.
 
 Don't hide a cost from players, design failure in order to sell a fix, or pick people out because they spend heavily.
