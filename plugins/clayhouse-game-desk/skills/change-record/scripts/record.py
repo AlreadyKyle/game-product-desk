@@ -447,7 +447,7 @@ def cmd_list(a):
 def main():
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--file", default="change-record.md")
-    common.add_argument("--today", default=dt.date.today().isoformat(), help=argparse.SUPPRESS)
+    common.add_argument("--today", default=dt.date.today().isoformat(), help="the date to use instead of the computer's clock, such as 2027-02-08")
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("size", parents=[common]); s.set_defaults(fn=cmd_size)
