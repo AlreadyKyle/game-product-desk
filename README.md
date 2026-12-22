@@ -8,7 +8,11 @@ A Claude plugin with two workflows for the person who runs product on a live or 
 
 Try: *"We want to move the first paywall from level 30 to 40. 6,500 new players a day, 19% come back on day 7."*
 
-An approved plan gets a check code. Anyone can still edit the file, but an edited plan no longer matches its code and won't be judged. If someone replaces the plan and approves it again, only the code you posted elsewhere shows it.
+An approved plan gets a check code. It covers the title, the exact way the main number is counted, the decision lines and everything else in the plan. Anyone can still edit the file, but an edited plan no longer matches its code and won't be judged. The verdict gets its own code when it's read, so a result changed afterwards shows too. If someone replaces the plan and approves it again, only the code you posted elsewhere shows it.
+
+Most live changes go to everyone at once, so there's no second group to compare with. For those it compares the weeks after with the same number of weeks before, with both windows fixed before launch. It refuses a window with a holiday nobody mentioned, names any other change running in the same weeks, and allows "can't tell" when the difference is within the number's normal week-to-week swing.
+
+It also answers "what happened last time we...?" from the record, with dates and results, and says when nothing is on record. Past changes can be imported from a spreadsheet, marked as having no plan. Before an event adds coins or gems, it lists the new ways in and out and stops on a new source with no way out. Afterwards it compares earned and spent per player group.
 
 ## 2. Where can this game go next?
 

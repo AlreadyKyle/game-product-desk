@@ -8,6 +8,11 @@ Markdown file (change-record.md by default) and sends nothing anywhere.
   record.py read  C-001 --old 44700 8502 --new 45489 8279
   record.py read  C-002 --worlds worlds.csv
   record.py read  C-003 --actual 18.4
+  record.py read  C-004 --before 3.41 --after 3.12 --guardrail 0.44
+  record.py swing 3.4 3.5 3.3 3.6 3.4 3.5
+  record.py find  daily bonus
+  record.py economy econ.json
+  record.py flows C-004 --csv flows.csv
   record.py past  past.json
   record.py words P-001 --pages folder --add words.json
   record.py words P-001 --pages folder
@@ -23,24 +28,32 @@ COMPARES = {
     "players": "players split at random",
     "worlds": "whole worlds split at random",
     "forecast": "everyone, against a forecast written beforehand",
+    "before_after": "everyone, the weeks after against the same weeks before",
 }
+RANGED = (COMPARES["forecast"], COMPARES["before_after"])
 FIELDS = [  # key in plan.json, label in the record, required
-    ("change", "Change", True), ("why", "Why", True), ("who", "Who sees it", True),
+    ("title", "Title", True), ("change", "Change", True), ("why", "Why", True), ("who", "Who sees it", True),
     ("compare", "Compared by", True), ("split", "Split", False),
-    ("measure", "Main number", True), ("kind", "Kind", True), ("better", "Better is", True),
+    ("measure", "Main number", True), ("counted_as", "Counted as", True), ("kind", "Kind", True), ("better", "Better is", True),
     ("today", "Today", True), ("prediction", "Prediction", True),
     ("forecast", "Forecast without the change", False),
+    ("before", "Before window", False), ("after", "After window", False), ("swing", "Normal swing", False),
+    ("events", "Holidays and events in the window", False),
     ("per_group", "Planned per group", False), ("can_see", "Can we see it", True),
     ("lines", "Decision lines", False),
     ("steps", "Steps and dates", False),
     ("unclear", "If we can't tell", True),
     ("start", "Start", True), ("decide_on", "Decide on", True),
     ("stop_rule", "Stop rule", True), ("undo_how", "How we put it back", True),
-    ("guardrails", "Guardrails (can't win it)", True), ("holdout", "Holdout", True),
+    ("guardrails", "Guardrails (can't win it)", True), ("guardrail_line", "Guardrail line", False),
+    ("economy", "Economy", False), ("holdout", "Holdout", True),
     ("tried_before", "Tried before", True), ("owner", "Owner", True), ("approved_by", "Approved by", True),
 ]
 GOAL = re.compile(r"^(at least|no worse than) ([+-]?\d+(?:\.\d+)?)$")
 RANGE = re.compile(r"^(-?\d+(?:\.\d+)?) to (-?\d+(?:\.\d+)?)$")
+WINDOW = re.compile(r"^(\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d)$")
+GUARD = re.compile(r"^(.+?): undo (below|above) ([+-]?\d+(?:\.\d+)?)$")
+RSTART, REND = "<!-- result -->", "<!-- end of result -->"
 Z = NormalDist().inv_cdf(0.975)
 
 
@@ -112,22 +125,31 @@ def code_of(body):
     return hashlib.sha256("\n".join(plan_lines(body)).encode("utf-8")).hexdigest()[:12]
 
 
+def result_code(check, status, lines):
+    """Ties a verdict to its plan: the plan's code, the status line and the result lines."""
+    norm = [" ".join(l.split()) for l in lines if l.strip()]
+    return hashlib.sha256("\n".join([check, " ".join(status.split())] + norm).encode("utf-8")).hexdigest()[:12]
+
+
 def line_code(line):
     return hashlib.sha256(line.encode("utf-8")).hexdigest()[:6]
 
 
 def what_changed(e):
     """Lines of an edited plan that don't match what was approved, when the record kept line codes."""
+    out0 = []
+    if e["plan"].get("Title") and e["plan"]["Title"] != e["title"]:
+        out0.append(f"heading changed: it says '{e['title']}', the approved title is '{e['plan']['Title']}'")
     codes = e["plan"].get("Line codes", "").split()
     if not codes:
-        return []
+        return out0
     now = plan_lines(e["body"])
     out = [f"changed or added: {l}" for l in now if line_code(l) not in codes]
     have = {line_code(l) for l in now}
     gone = sum(c not in have for c in codes) - len(out)
     if gone > 0:
         out.append(f"{gone} approved line(s) removed")
-    return out
+    return out0 + out
 
 
 def entries(text):
@@ -144,7 +166,12 @@ def entries(text):
             body = block.split(START, 1)[1].split(END, 1)[0]
             e["plan"] = {k.strip(): one_line(v) for k, v in re.findall(r"^([^:\n]+): (.*)$", body, re.M)}
             e["body"] = body
-            e["unchanged"] = e["plan"].get("Check code") == code_of(body)
+            e["unchanged"] = e["plan"].get("Check code") == code_of(body) and e["plan"].get("Title", e["title"]) == e["title"]
+            if RSTART in block and REND in block:
+                res = block.split(RSTART, 1)[1].split(REND, 1)[0]
+                lines = [l for l in res.strip().splitlines() if l.strip() and not l.startswith("Result code:")]
+                got = re.search(r"^Result code: (\S+)$", res, re.M)
+                e["result_ok"] = bool(got) and got[1] == result_code(e["plan"].get("Check code", ""), e["status"], lines)
         elif START in block or END in block or e["status"].startswith("APPROVED"):
             e["damaged"] = True  # an approved plan whose markers were removed
         out.append(e)
@@ -173,6 +200,11 @@ def num(s):
 
 def fmt(x):
     return f"{x:,.2f}".rstrip("0").rstrip(".")
+
+
+def fine(x):
+    """A number with as many decimals as it needs, up to four: 0.031, 12.5, 1,200."""
+    return f"{x:,.4f}".rstrip("0").rstrip(".")
 
 
 def signed(x):
@@ -209,10 +241,105 @@ def cmd_size(a):
     print("Rule used: 16 x variance / change squared (80% chance of seeing it, 5% false alarms).")
 
 
+def window(v, what):
+    m = WINDOW.match(one_line(v))
+    if not m:
+        stop(f"'{what}' must be a window such as '2027-01-04 to 2027-01-17'.")
+    lo, hi = day(m[1], what), day(m[2], what)
+    if hi < lo:
+        stop(f"'{what}' ends before it starts.")
+    return lo, hi
+
+
+def period(e):
+    """The days a recorded change was live or being measured, if the record says."""
+    k = e.get("plan", {})
+    if WINDOW.match(k.get("After window", "")):
+        m = WINDOW.match(k["After window"])
+        return dt.date.fromisoformat(m[1]), dt.date.fromisoformat(m[2])
+    try:
+        if k.get("Start") and k.get("Decide on"):
+            return dt.date.fromisoformat(k["Start"]), dt.date.fromisoformat(k["Decide on"])
+        d = re.search(r"^Date: (\d{4}-\d\d-\d\d)$", e["block"], re.M)
+        return (dt.date.fromisoformat(d[1]),) * 2 if d else None
+    except ValueError:
+        return None
+
+
+def easter(y):
+    a, b, c = y % 19, y // 100, y % 100
+    d, e = b // 4, b % 4
+    g = (8 * b + 13) // 25
+    h = (19 * a + b - d - g + 15) % 30
+    i, k = c // 4, c % 4
+    l = (32 + 2 * e + 2 * i - h - k) % 7
+    m = (a + 11 * h + 22 * l) // 451
+    mo = (h + l - 7 * m + 114) // 31
+    return dt.date(y, mo, (h + l - 7 * m + 114) % 31 + 1)
+
+
+def holidays(lo, hi):
+    """Dates most game numbers move on (North America and Europe), inside lo..hi."""
+    out = []
+    for y in range(lo.year, hi.year + 1):
+        nov1, oct1 = dt.date(y, 11, 1), dt.date(y, 10, 1)
+        thanks = nov1 + dt.timedelta((3 - nov1.weekday()) % 7 + 21)
+        ca = oct1 + dt.timedelta((0 - oct1.weekday()) % 7 + 7)
+        e = easter(y)
+        for d, name, keys in ((dt.date(y, 1, 1), "New Year's Day", ("new year",)), (dt.date(y, 2, 14), "Valentine's Day", ("valentine",)),
+                              (e - dt.timedelta(2), "Good Friday", ("easter", "good friday")), (e, "Easter", ("easter",)),
+                              (ca, "Thanksgiving in Canada", ("thanksgiving",)), (dt.date(y, 10, 31), "Halloween", ("halloween",)),
+                              (thanks, "US Thanksgiving", ("thanksgiving",)), (thanks + dt.timedelta(1), "Black Friday", ("black friday", "thanksgiving")),
+                              (thanks + dt.timedelta(4), "Cyber Monday", ("cyber monday", "black friday")),
+                              (dt.date(y, 12, 24), "Christmas Eve", ("christmas", "holiday")), (dt.date(y, 12, 25), "Christmas", ("christmas", "holiday")),
+                              (dt.date(y, 12, 26), "Boxing Day", ("christmas", "boxing", "holiday")), (dt.date(y, 12, 31), "New Year's Eve", ("new year",))):
+            if lo <= d <= hi:
+                out.append((d, name, keys))
+    return out
+
+
+def as_list(v):
+    if isinstance(v, (list, tuple)):
+        return [one_line(x) for x in v if one_line(x)]
+    return [x.strip() for x in re.split(r"[;,]", one_line(v)) if x.strip()]
+
+
+def economy_line(items):
+    """New ways to earn and spend each currency, as one line. A new source with nothing to take it back out stops."""
+    if isinstance(items, dict):
+        items = [items]
+    out = []
+    for it in items:
+        if not isinstance(it, dict) or not one_line(it.get("currency", "")):
+            stop("Each economy item needs a currency, with its new sources and new sinks: {\"currency\": \"coins\", \"sources\": [...], \"sinks\": [...]}.")
+        cur, src, snk, why = one_line(it["currency"]), as_list(it.get("sources", [])), as_list(it.get("sinks", [])), one_line(it.get("no_sink_because", ""))
+        if not src and not snk:
+            stop(f"{cur}: list the new sources (ways players get it) or new sinks (ways it leaves). If the change adds neither, leave {cur} out.")
+        if src and not snk and not why:
+            stop(f"{cur} gets new sources ({'; '.join(src)}) and nothing new that takes it back out. Add a sink, or say why none is needed in no_sink_because.")
+        out.append(f"{cur}: new sources {'; '.join(src) or 'none'}; new sinks {'; '.join(snk) or 'none'}" + (f" (no sink because {why})" if why else ""))
+    return " | ".join(out)
+
+
+def cmd_economy(a):
+    items = read_json(a.items, "a list of currencies, each with currency, sources and sinks")
+    print("Economy check: " + economy_line(items).replace(" | ", "\n  "))
+    print("Put the same list in the plan's 'economy' so it is saved with the approved plan, then check it per player group afterwards with `flows`.")
+
+
+def cmd_swing(a):
+    v = a.values
+    if len(v) < 6:
+        stop("Give at least 6 past windows, oldest first, each the same length as the plan's windows and with no change in them.")
+    diffs = [y - x for x, y in zip(v, v[1:])]
+    s = Z * math.sqrt(sum(d * d for d in diffs) / len(diffs))
+    print(f"Normal swing: {fmt(s)}. Between back-to-back windows with no change, this number moved by {signed(min(diffs))} to {signed(max(diffs))}; about 95 in 100 land within ±{fmt(s)}.")
+    print("Use it as 'swing'. Leave out windows with a holiday, a sale or another change in them.")
+
+
 # ---------- approve ----------
-def forecast_lines(p):
-    """The same rule cmd_read uses for a forecast, written as plain numbers."""
-    lo, hi = (float(x) for x in RANGE.match(one_line(p["forecast"])).groups())
+def forecast_lines(p, lo, hi):
+    """The same rule cmd_read uses for a forecast (or a before and after change), written as plain numbers."""
     kind, size = GOAL.match(one_line(p["prediction"])).groups()
     size, mid, up = float(size), (lo + hi) / 2, p["better"] == "higher"
     s, near, far = (1, lo, hi) if up else (-1, hi, lo)  # near = bad end of the forecast, far = good end
@@ -233,18 +360,21 @@ def cmd_approve(a):
     if not isinstance(plan, dict):
         stop("plan.json must hold one plan: an object with the fields in plan-fields.md.")
     title = one_line(plan.get("title", ""))
+    if isinstance(plan.get("economy"), (list, dict)):
+        plan["economy"] = economy_line(plan["economy"])
     missing = [label for key, label, need in FIELDS if need and not one_line(plan.get(key, ""))]
-    if not title:
-        missing.insert(0, "title")
     if missing:
         stop("Not approved. Still needed: " + ", ".join(missing) + ".")
     for key, label, _ in FIELDS:
-        if START in one_line(plan.get(key, "")) or END in one_line(plan.get(key, "")) or "Check code:" in one_line(plan.get(key, "")):
+        v = one_line(plan.get(key, ""))
+        if any(m in v for m in (START, END, RSTART, REND, "Check code:", "Result code:")):
             stop(f"{label} contains the record's own marker text. Reword it.")
     for k in ("compare", "kind", "better", "unclear"):
         plan[k] = one_line(plan.get(k, "")).lower()
     if plan["compare"] not in COMPARES:
-        stop("compare must be players, worlds or forecast.")
+        stop("compare must be players, worlds, forecast or before_after.")
+    if one_line(plan["counted_as"]).lower() == one_line(plan["measure"]).lower():
+        stop("Not approved. 'counted_as' must say exactly how the main number is counted: which players, which event, over what time, from which report. Repeating its name isn't enough.")
     if plan["kind"] not in ("share", "average"):
         stop("kind must be share (a percentage of players) or average (an amount per player).")
     if plan["better"] not in ("higher", "lower"):
@@ -272,14 +402,50 @@ def cmd_approve(a):
         stop(f"The yes ({yes}) came after the start ({start}). A plan approved once the change was running can't be the rule it's judged by. Approve a new plan with a new start date.")
     if (end - start).days < 7:
         stop("Decide at least one whole week after the start. Weekdays and weekends play differently.")
+    spans = [("change", start, end)]
     if plan["compare"] == "forecast":
         r = RANGE.match(one_line(plan.get("forecast", "")))
         if not r or float(r[1]) > float(r[2]):
             stop("A forecast plan needs 'forecast' as a range, such as '18.2 to 19.6': where the number would land with no change.")
+    if plan["compare"] == "before_after":
+        b, af = window(plan.get("before"), "before"), window(plan.get("after"), "after")
+        n = (b[1] - b[0]).days + 1
+        if n != (af[1] - af[0]).days + 1 or n % 7:
+            stop("before and after must be the same number of whole weeks, such as '2027-01-04 to 2027-01-17' and '2027-01-18 to 2027-01-31'. Weekdays and weekends play differently.")
+        if b[1] >= start:
+            stop("The before window must end before the change starts.")
+        if af[0] < start:
+            stop("The after window can't begin before the change starts.")
+        if end < af[1]:
+            stop("decide_on must be on or after the last day of the after window.")
+        try:
+            sw = num(plan.get("swing", ""))
+        except argparse.ArgumentTypeError:
+            sw = 0
+        if sw <= 0:
+            stop("Not approved. 'swing' needs a number above zero: how far this number moves between two back-to-back windows of this length when nothing changed. Work it out from past windows with `swing`.")
+        plan["swing"] = fmt(sw)
+        spans = [("before", *b), ("after", *af)]
+    else:
+        for k in ("before", "after", "swing"):
+            plan.pop(k, None)
+    if plan["compare"] in ("forecast", "before_after"):
+        ev = one_line(plan.get("events", ""))
+        if not ev:
+            stop("Not approved. A plan judged against time needs 'events': the holidays, sales and game events inside its window and how each is handled, or 'none'.")
+        for which, lo_d, hi_d in spans:
+            for d, name, keys in holidays(lo_d, hi_d):
+                if not any(x in ev.lower() for x in keys):
+                    stop(f"Not approved. {name} ({d}) falls inside the {which} window and 'events' doesn't mention it. Say how it's handled, or move the windows.")
+    if one_line(plan.get("guardrail_line", "")) and not GUARD.match(one_line(plan["guardrail_line"])):
+        stop("guardrail_line must read like 'Revenue per player: undo below 0.42', one number with its own undo line.")
     plan["compare"] = COMPARES[plan["compare"]]
     plan.pop("lines", None)
     if plan["compare"] == COMPARES["forecast"]:
-        plan["lines"] = forecast_lines(plan)
+        plan["lines"] = forecast_lines(plan, *(float(x) for x in RANGE.match(one_line(plan["forecast"])).groups()))
+        plan.pop("per_group", None)
+    elif plan["compare"] == COMPARES["before_after"]:
+        plan["lines"] = "change from before to after: " + forecast_lines(plan, -sw, sw)
         plan.pop("per_group", None)
     else:
         if not re.match(r"^[1-9]\d*$", one_line(plan.get("per_group", "")).replace(",", "")):
@@ -299,7 +465,13 @@ def cmd_approve(a):
         print(f"Note: {', '.join(same)} has the same title and is still open. If this plan replaces it, say so to the team and judge only {cid}.")
     if "lines" in plan:
         print(f"Decision lines for {one_line(plan['measure'])}: {plan['lines']}")
-    print("Post the check code somewhere the team can see. If the plan is edited later, the code no longer matches.")
+    if plan["compare"] in RANGED:
+        lo_d, hi_d = spans[-1][1:]
+        for x in entries(text):
+            p = period(x)
+            if x["status"].startswith("APPROVED") and p and p[0] <= hi_d and lo_d <= p[1]:
+                print(f"Overlap: {x['id']} ({x['title']}) runs {p[0]} to {p[1]}, inside this window. If both reach the same players, neither read is clean. Keep them apart or say in the plan how they'll be told apart.")
+    print("Post the check code somewhere the team can see. If the plan or its verdict is edited later, the codes no longer match.")
 
 
 # ---------- read ----------
@@ -403,6 +575,9 @@ def cmd_read(a):
         print(f"TOO EARLY. {e['id']} is judged on {due}, {(due - today).days} day(s) from now.")
         print(f"Until then only the stop line counts: {k['Stop rule']}")
         sys.exit(2)
+    guard = GUARD.match(k.get("Guardrail line", ""))
+    if guard and a.guardrail is None:
+        stop(f"This plan has a guardrail line ({k['Guardrail line']}). Give --guardrail with that number for the same period.")
 
     share, notes, worse_split = k["Kind"] == "share", [], None
     unit = " points" if share else ""
@@ -413,6 +588,14 @@ def cmd_read(a):
         d, lo, hi = a.actual - (lo_f + hi_f) / 2, a.actual - hi_f, a.actual - lo_f
         seen = f"actual {fmt(a.actual)}, forecast {fmt(lo_f)} to {fmt(hi_f)}"
         notes.append("Compared with a forecast, not a second group, so something else that happened at the same time could be the cause.")
+    elif k["Compared by"] == COMPARES["before_after"]:
+        if a.before is None or a.after is None:
+            stop(f"This plan compares the weeks after with the weeks before. Give --before and --after, each counted as the plan says ({k['Counted as']}), over before {k['Before window']} and after {k['After window']}.")
+        sw = float(k["Normal swing"])
+        d = a.after - a.before
+        lo, hi = d - sw, d + sw
+        seen = f"before {fmt(a.before)} ({k['Before window']}), after {fmt(a.after)} ({k['After window']}), normal swing {fmt(sw)}"
+        notes.append("Compared with the weeks before, not a second group at the same time, so anything else that changed between the two windows could be the cause.")
     elif k["Compared by"] == COMPARES["worlds"]:
         if not a.worlds:
             stop("This plan split whole worlds. Give --worlds with columns group (old or new) and value, one row per world.")
@@ -474,7 +657,7 @@ def cmd_read(a):
     elif kind == "at least":
         if glo > 0 and gd >= size:
             verdict, why = "KEEP", "it reached the goal, and the gain is unlikely to be luck."
-        elif glo > 0 and ghi >= size and k["Compared by"] != COMPARES["forecast"]:
+        elif glo > 0 and ghi >= size and k["Compared by"] not in RANGED:
             verdict, why = "KEEP", "the gain is unlikely to be luck, and a gain as big as the goal is still possible."
         elif ghi < size:
             verdict, why = "UNDO", "a gain as big as the goal is ruled out."
@@ -487,6 +670,19 @@ def cmd_read(a):
             verdict, why = "UNDO", "it is worse, by more than the limit."
         else:
             verdict, why = "CAN'T TELL", "harm bigger than the limit is neither shown nor ruled out."
+    alone = None
+    if guard and verdict != "NOT VALID":
+        line = float(guard[3])
+        if (a.guardrail < line) if guard[2] == "below" else (a.guardrail > line):
+            alone, verdict = verdict, "UNDO"
+        else:
+            notes.append(f"Guardrail {guard[1]}: {fine(a.guardrail)}, inside its line ({guard[2]} {fine(line)}).")
+    if k["Compared by"] in RANGED and k.get("Start"):
+        here = period(e)
+        for x in entries(text):
+            p = period(x)
+            if x["id"] != e["id"] and p and here and p[0] <= here[1] and here[0] <= p[1]:
+                notes.append(f"Also in this window: {x['id']} ({x['title']}, {p[0]}" + (f" to {p[1]})" if p[1] != p[0] else ")") + ". If it reached the same players, it could explain part of the result.")
     planned = k.get("Planned per group", "").replace(",", "")
     if planned:
         got = min(len(old), len(new)) if k["Compared by"] == COMPARES["worlds"] else min(n1, n2)
@@ -502,7 +698,10 @@ def cmd_read(a):
         act = f"CAN'T TELL, so {k['If we can' + chr(39) + 't tell'].upper()} as agreed"
     result = [f"Result on {today}: {act}", f"Seen: {seen}",
               f"Difference: {signed(d)}{unit}, likely between {signed(lo)} and {signed(hi)}",
-              f"Rule: {k['Prediction']}{unit}, so {why}"] + [f"Note: {n}" for n in notes]
+              f"Rule: {k['Prediction']}{unit[:-1] if share and size == 1 else unit}, so {why}"]
+    if alone:
+        result.append(f"Guardrail: {guard[1]} came in at {fine(a.guardrail)}, past its line ({guard[2]} {fine(float(guard[3]))}), so UNDO. On the main number alone it was {alone}.")
+    result += [f"Note: {n}" for n in notes]
     if a.lesson:
         result.append(f"Lesson: {one_line(a.lesson)}")
     print("\n".join(result))
@@ -512,13 +711,21 @@ def cmd_read(a):
         status = f"DECIDED {today}: {act}"
     block = re.sub(r"^Status: .+$", lambda _: f"Status: {status}", e["block"], count=1, flags=re.M).rstrip()
     s, t = e["span"]
-    save(a.file, (text[:s] + block + "\n\n" + "\n".join(result) + "\n\n" + text[t:]).rstrip() + "\n")
+    rc = result_code(k["Check code"], status, result)
+    save(a.file, (text[:s] + block + f"\n\n{RSTART}\n" + "\n".join(result) + f"\nResult code: {rc}\n{REND}\n\n" + text[t:]).rstrip() + "\n")
     print(f"Saved to {a.file}.")
 
 
 # ---------- past ----------
 def cmd_past(a):
-    items = read_json(a.items, "a list of changes, each with date, title, what_happened, evidence and source")
+    if a.items.lower().endswith(".csv"):
+        if not os.path.isfile(a.items):
+            stop(f"Can't open {a.items}.")
+        with open(a.items, newline="", encoding="utf-8-sig") as f:
+            items = [{(k or "").strip().lower().replace(" ", "_"): (v or "").strip() for k, v in row.items()} for row in csv.DictReader(f)]
+        items = [it for it in items if any(it.values())]
+    else:
+        items = read_json(a.items, "a list of changes, each with date, title, what_happened, evidence and source")
     if not isinstance(items, list) or not all(isinstance(it, dict) for it in items):
         stop("past.json must be a list of changes, each with date, title, what_happened, evidence and source. Nothing was saved.")
     if not items:
@@ -647,6 +854,95 @@ def cmd_lesson(a):
     print(f"Lesson saved under {e['id']} in {a.file}.")
 
 
+STOPWORDS = set("a an the of to in on for and or we did do was were is it our what when how last time times ever before tried try trying happened happen".split())
+
+
+def cmd_find(a):
+    """What happened last time: entries that mention every word asked about, with dates and results."""
+    words = [w for w in re.findall(r"[a-z0-9$%.]+", " ".join(a.words).lower()) if w not in STOPWORDS]
+    es = entries(load(a.file))
+    if not words:
+        stop("Give the words to look for, such as: find daily bonus")
+    def stem(w):
+        return w[:-1] if len(w) > 3 and w.endswith("s") else w
+    def hits(e):
+        t = e["block"].lower()
+        return sum(stem(w) in t for w in words)
+    full = [e for e in es if hits(e) == len(words)]
+    part = sorted((e for e in es if 0 < hits(e) < len(words)), key=hits, reverse=True)[:5]
+    if not full and not part:
+        print(f"Nothing on record about '{' '.join(words)}' in {a.file} ({len(es)} entries). That means nothing was written down here, not that it was never tried. Ask who was there, and record what they say with `past`.")
+        return
+    if not full:
+        print(f"No entry mentions all of '{' '.join(words)}'. Closest:")
+    for e in full or part:
+        when = period(e)
+        line = re.search(r"^Result on [^\n]+", e["block"], re.M) or re.search(r"^What happened: [^\n]+", e["block"], re.M)
+        lessons = re.findall(r"^Lesson[^:]*: ([^\n]+)", e["block"], re.M)
+        print(f"{e['id']} | {e['title']} | {when[0] if when else 'no date'} | {e['status']}"
+              + (f"\n  {line[0]}" if line else "") + "".join(f"\n  Lesson: {l}" for l in lessons)
+              + ("\n  ** PLAN EDITED AFTER APPROVAL **" if not e.get("unchanged", True) else "")
+              + ("\n  ** VERDICT EDITED AFTER READING **" if e.get("result_ok") is False else ""))
+    if any(e["status"].startswith("PAST") for e in full or part):
+        print("PAST entries had no approved plan: their results are leads, not verdicts.")
+
+
+FLOWS = "Economy after"
+
+
+def cmd_flows(a):
+    """Earned and spent per player, per group and currency, before against after."""
+    text = load(a.file)
+    e = next((x for x in entries(text) if x["id"] == a.id.upper()), None)
+    if not e:
+        stop(f"No {a.id} in {a.file}.")
+    if not os.path.isfile(a.csv):
+        stop(f"Can't open {a.csv}.")
+    with open(a.csv, newline="", encoding="utf-8-sig") as f:
+        r = csv.DictReader(f)
+        cols = {c.strip().lower(): c for c in (r.fieldnames or [])}
+        need = ("group", "currency", "period", "earned", "spent")
+        if any(c not in cols for c in need):
+            stop(f"{a.csv} needs columns group, currency, period (before or after), earned and spent (per player per day). It has: {', '.join(r.fieldnames or [])}.")
+        got = {}
+        for n, row in enumerate(r, 2):
+            v = {c: (row.get(cols[c]) or "").strip() for c in need}
+            if not any(v.values()):
+                continue
+            per = v["period"].lower()
+            if per not in ("before", "after"):
+                stop(f"Row {n}: period must be before or after.")
+            try:
+                got[(v["group"], v["currency"], per)] = (num(v["earned"]), num(v["spent"]))
+            except argparse.ArgumentTypeError:
+                stop(f"Row {n}: earned and spent must be numbers.")
+    lines, flags = [], 0
+    for g, c in sorted({(g, c) for g, c, _ in got}):
+        if (g, c, "before") not in got or (g, c, "after") not in got:
+            stop(f"{g}, {c}: needs a before row and an after row.")
+        (e1, s1), (e2, s2) = got[(g, c, "before")], got[(g, c, "after")]
+        n1, n2 = e1 - s1, e2 - s2
+        why = []
+        if n1 * n2 < 0:
+            why.append("net flow changed direction")
+        elif n2 > 0 and n2 > 1.5 * max(n1, 0) + 1e-9 and n1 >= 0:
+            why.append("piling up faster")
+        if s1 > 0 and s2 < 0.7 * s1:
+            why.append("spending fell by more than 30%")
+        flags += bool(why)
+        lines.append(f"- {g}, {c}: earned {fmt(e1)} to {fmt(e2)}, spent {fmt(s1)} to {fmt(s2)}, net {signed(n1)} to {signed(n2)} a day" + (f" | CHECK: {', '.join(why)}" if why else ""))
+    head = f"{FLOWS} (checked {a.today}): {flags} of {len(lines)} to check"
+    plan_note = e.get("plan", {}).get("Economy")
+    block = re.sub(rf"\n+{re.escape(FLOWS)} \(checked [^\n]*(?:\n- [^\n]*)*", "", e["block"].rstrip())
+    s, t = e["span"]
+    save(a.file, (text[:s] + block + "\n\n" + head + "\n" + "\n".join(lines) + "\n\n" + text[t:]).rstrip() + "\n")
+    print(head + "\n" + "\n".join(lines))
+    if plan_note:
+        print(f"The plan said: {plan_note}")
+    print("These are averages per player per day from your own export. A flag is a place to look, not a verdict.")
+    print(f"Saved to {a.file}.")
+
+
 def cmd_list(a):
     es = entries(load(a.file))
     if not es:
@@ -654,6 +950,8 @@ def cmd_list(a):
     ids = [e["id"] for e in es]
     for e in es:
         flag = "" if e.get("unchanged", True) and not e.get("damaged") else "  ** PLAN EDITED AFTER APPROVAL **" + ("".join(f"\n    {x}" for x in what_changed(e)) if "plan" in e else "")
+        if e.get("result_ok") is False:
+            flag += "  ** VERDICT EDITED AFTER READING **"
         if ids.count(e["id"]) > 1:
             flag += "  ** SAME ID USED TWICE **"
         due = f" | decide on {e['plan']['Decide on']}" if e["status"].startswith("APPROVED") and "plan" in e else ""
@@ -680,12 +978,18 @@ def main():
     s = sub.add_parser("read", parents=[common]); s.set_defaults(fn=cmd_read); s.add_argument("id")
     s.add_argument("--old", nargs="+", type=num); s.add_argument("--new", nargs="+", type=num)
     s.add_argument("--worlds"); s.add_argument("--actual", type=num); s.add_argument("--lesson"); s.add_argument("--code")
+    for f in ("--before", "--after", "--guardrail"):
+        s.add_argument(f, type=num)
     s.add_argument("--checked", action="store_true", help="the figures were checked and are right, though far from the plan's today figure")
     s = sub.add_parser("past", parents=[common]); s.set_defaults(fn=cmd_past); s.add_argument("items")
     s = sub.add_parser("words", parents=[common]); s.set_defaults(fn=cmd_words); s.add_argument("id")
     s.add_argument("--pages", required=True); s.add_argument("--add")
     s = sub.add_parser("lesson", parents=[common]); s.set_defaults(fn=cmd_lesson); s.add_argument("id"); s.add_argument("text")
     s = sub.add_parser("list", parents=[common]); s.set_defaults(fn=cmd_list)
+    s = sub.add_parser("find", parents=[common]); s.set_defaults(fn=cmd_find); s.add_argument("words", nargs="+")
+    s = sub.add_parser("swing", parents=[common]); s.set_defaults(fn=cmd_swing); s.add_argument("values", nargs="+", type=num)
+    s = sub.add_parser("economy", parents=[common]); s.set_defaults(fn=cmd_economy); s.add_argument("items")
+    s = sub.add_parser("flows", parents=[common]); s.set_defaults(fn=cmd_flows); s.add_argument("id"); s.add_argument("--csv", required=True)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     a = p.parse_args()
