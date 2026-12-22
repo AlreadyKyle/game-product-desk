@@ -9,7 +9,7 @@ The plan someone approved is the plan the result is judged by. `change-record.md
 
 You already know how to plan a change to a game. **Do that first, as well as you can, as if this skill weren't here.** What this skill adds is a record that can't quietly shift: a script that does the sums, saves the approved plan with a check code, and refuses to judge a plan that no longer matches its code. Keep that part to a line or two of your reply. The person wants a good plan or a straight answer, not a tour of the record.
 
-The script: `python3 ${CLAUDE_SKILL_DIR}/scripts/record.py`. It needs only Python and sends nothing anywhere. Fields and commands are in `references/plan-fields.md`. Never edit an approved plan or write a verdict the script didn't give. If you can't run it, say so and save nothing.
+The script: `python3 ${CLAUDE_SKILL_DIR}/scripts/record.py`. It needs only Python 3.8 or later (on Windows, `python` or `py -3` if `python3` doesn't run) and sends nothing anywhere. Fields and commands are in `references/plan-fields.md`. Never edit an approved plan or write a verdict the script didn't give. If you can't run it, say so and save nothing.
 
 Start by looking for `change-record.md` in the folder, the project's files or the attachments. Run `list` and read the entries close to this change. If something close was tried, say so near the top, with its result. If there's no record, just carry on.
 

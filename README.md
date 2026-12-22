@@ -34,7 +34,7 @@ It tells you what the rules allow. It can't tell you how many players a platform
 
 **Claude on the web and desktop:** open Customize, then Plugins, then Add, and choose the repository or upload the zip. On a company plan, an owner may have to allow it.
 
-It needs Claude's ability to run code, and nothing else.
+It needs Claude's ability to run code and Python 3.8 or later, and nothing else.
 
 ## Where your work is kept
 
