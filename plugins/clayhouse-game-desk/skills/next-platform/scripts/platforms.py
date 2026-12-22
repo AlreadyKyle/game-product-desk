@@ -393,7 +393,7 @@ def cmd_recheck(a):
 def main():
     c = argparse.ArgumentParser(add_help=False)
     c.add_argument("--file", default="platform-plan.md")
-    c.add_argument("--today", default=dt.date.today().isoformat(), help=argparse.SUPPRESS)
+    c.add_argument("--today", default=dt.date.today().isoformat(), help="the date to use instead of the computer's clock, such as 2027-02-08")
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -413,6 +413,10 @@ def main():
     s = add("owner", cmd_owner); s.add_argument("n", type=int); s.add_argument("name", nargs="+")
     s = add("recheck", cmd_recheck, "platform"); s.add_argument("pages", nargs="+")
     a = ap.parse_args()
+    try:
+        dt.date.fromisoformat(a.today)
+    except ValueError:
+        stop(f"--today must be a date like 2027-01-12, not '{a.today}'.")
     a.fn(a)
 
 

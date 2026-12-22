@@ -68,6 +68,14 @@ Version 0.4.1, December 22, 2026, installed from this repository into Claude Cod
 
 These runs were Claude Code with the skill offered as installed. Use in the Claude app on the web hasn't been tested yet.
 
+Version 0.4.3, December 22, 2026, after five role-played studio tests (live ops lead, new producer, finance, player support, studio head):
+
+- An edited plan now names the line that changed, so nobody has to guess.
+- Percentages given where counts belong are refused instead of judged.
+- Spreadsheets with Control and Test groups, capital letters, blank rows or commas in numbers are read.
+- A lesson can be added after the result with `lesson`.
+- Blank lines and extra spaces in the record no longer count as edits.
+
 ## Tests for the code
 
     python3 -m unittest discover tests

@@ -31,7 +31,7 @@ Don't hide a cost from players, design failure in order to sell a fix, or pick p
 
 Then put the same plan into the script's fields. Dated steps go in `steps`. The words in your reply and the saved plan must agree, above all the lines for keep and undo: `approve` prints those for a forecast.
 
-**Save it only after a named person has seen this plan and said yes to it.** "If it holds together, I approve it" came before the plan existed, so it isn't a yes to what you added. Show the plan, say it's one yes away from being saved, and wait. After `approve`, give the check code in one line and say to post it where the team will see it. Anyone can still edit the file, but an edited plan won't match the code and won't be judged. So never call it locked.
+**Save it only after a named person has seen this plan and said yes to it.** "If it holds together, I approve it" came before the plan existed, so it isn't a yes to what you added. Show the plan, say it's one yes away from being saved, and wait. After `approve`, give the check code in one line and say to post it where the team will see it. Anyone can still edit the file, but an edited plan won't match the code and won't be judged. So never call it locked, and never say it can't be changed: say an edit will show.
 
 ## Someone asks where a change stands, or takes it over
 
@@ -44,11 +44,11 @@ Read the whole record and everything else in the folder. Then give them what a g
 
 ## The results are in
 
-Run `read` with the entry's number and the figures, with `--code` if they have the posted code. If they say what day it is, pass it as `--today`: the script otherwise goes by the computer's clock.
+Run `read` with the entry's number and the figures, with `--code` if they have the posted code. For a share, give counts: if they gave percentages, work out the counts from the group sizes and say which figures were rounded. If the script says the figures are far from the plan's today figure, ask before using `--checked`. If they say what day it is, pass it as `--today`: the script otherwise goes by the computer's clock.
 
-Give the answer first, in the script's words: keep, undo, can't tell (and what was agreed for that), too early, or not valid. If it isn't what they hoped for, say that first. Then what was seen and how sure it is, in everyday words, what to do today, and a line they can send the team. Pass on every note the script prints about the figures. A guardrail that looks good can't win it: it can be the goal of the next plan. Save one lesson with `--lesson`.
+Give the answer first, in the script's words: keep, undo, can't tell (and what was agreed for that), too early, or not valid. If it isn't what they hoped for, say that first. Then what was seen and how sure it is, in everyday words, what to do today, and a line they can send the team. Pass on every note the script prints about the figures. A guardrail that looks good can't win it: it can be the goal of the next plan. Save one lesson with `lesson <entry> "..."` once you have it.
 
-**The script says the plan was edited:** give no verdict, and don't say what the result would be under either version unless they ask. Say what it found, ask who changed it, and ask for the approved version or the code that was posted.
+**The script says the plan was edited:** give no verdict, and don't say what the result would be under either version unless they ask. Say what it found, including the lines it names as changed, ask who changed it, and ask for the approved version or the code that was posted.
 
 **There's no approved plan:** say there's no rule to judge it by, give what the figures show as a lead, and record it with `past`.
 

@@ -39,12 +39,13 @@ record.py size --rate 19 --per-day 300 --weeks 4                  the smallest c
 record.py approve plan.json
 record.py read C-001 --old 44700 8502 --new 45489 8279            share: players, then how many did it
 record.py read C-001 --old 5000 1.40 9.1 --new 5000 1.52 9.4      average: players, average, spread
-record.py read C-002 --worlds worlds.csv                          columns: group (old or new), value. One row per world
+record.py read C-002 --worlds worlds.csv                          columns: group (old or new; control and test also work), value. One row per world
+record.py lesson C-001 "Try it on whole worlds next time"        after the result
 record.py read C-003 --actual 18.4                                forecast
 record.py past past.json
 ```
 
-Add `--today 2027-02-08` when the person says what day it is and the computer's clock differs (the script otherwise uses the clock, and before the decide-on date it says too early), `--file path` if the record isn't in the current folder, `--code` to check a posted code, and `--lesson "..."` when reading.
+Add `--today 2027-02-08` when the person says what day it is and the computer's clock differs (the script otherwise uses the clock, and before the decide-on date it says too early), `--file path` if the record isn't in the current folder, `--code` to check a posted code, and `--lesson "..."` when reading. For a share, `--old` and `--new` take whole counts, never percentages. If the old group comes out far from the plan's today figure, the script stops; add `--checked` only after the person confirms the figures.
 
 `past.json` is a list of `{"date", "title", "what_happened", "evidence", "source"}`.
 
@@ -56,4 +57,5 @@ The script works out the difference and the range it most likely sits in (95%).
 - A forecast is turned into plain decision lines when the plan is approved: keep above this, undo below that. Read them back to the person.
 - A group under 80% of its planned size gets a note, not a different verdict.
 - Not valid if the groups are far from the planned split. Too early before the decide-on date.
+- An edited plan gets no verdict. The script names the lines that no longer match the approved ones. Blank lines and extra spaces don't count as edits.
 - Worlds are compared world by world, so ten worlds count as ten, however many players they hold.

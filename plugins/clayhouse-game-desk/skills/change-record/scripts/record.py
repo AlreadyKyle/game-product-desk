@@ -11,6 +11,7 @@ Markdown file (change-record.md by default) and sends nothing anywhere.
   record.py past  past.json
   record.py words P-001 --pages folder --add words.json
   record.py words P-001 --pages folder
+  record.py lesson C-001 "..."
   record.py list
 """
 import argparse, csv, datetime as dt, hashlib, html, json, math, os, re, sys
@@ -66,9 +67,34 @@ def one_line(v):
     return " ".join(str(v).split())
 
 
+SKIP = ("Check code:", "Line codes:")
+
+
+def plan_lines(body):
+    """The plan's lines as they count for the check code: blank lines and extra spaces don't count."""
+    return [" ".join(l.split()) for l in body.strip().splitlines() if l.strip() and not l.startswith(SKIP)]
+
+
 def code_of(body):
-    lines = [l.rstrip() for l in body.strip().splitlines() if not l.startswith("Check code:")]
-    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()[:12]
+    return hashlib.sha256("\n".join(plan_lines(body)).encode("utf-8")).hexdigest()[:12]
+
+
+def line_code(line):
+    return hashlib.sha256(line.encode("utf-8")).hexdigest()[:6]
+
+
+def what_changed(e):
+    """Lines of an edited plan that don't match what was approved, when the record kept line codes."""
+    codes = e["plan"].get("Line codes", "").split()
+    if not codes:
+        return []
+    now = plan_lines(e["body"])
+    out = [f"changed or added: {l}" for l in now if line_code(l) not in codes]
+    have = {line_code(l) for l in now}
+    gone = sum(c not in have for c in codes) - len(out)
+    if gone > 0:
+        out.append(f"{gone} approved line(s) removed")
+    return out
 
 
 def entries(text):
@@ -84,6 +110,7 @@ def entries(text):
         if START in block and END in block:
             body = block.split(START, 1)[1].split(END, 1)[0]
             e["plan"] = dict(re.findall(r"^([^:\n]+): (.*)$", body, re.M))
+            e["body"] = body
             e["unchanged"] = e["plan"].get("Check code") == code_of(body)
         out.append(e)
     return out
@@ -99,6 +126,14 @@ def day(s, what):
         return dt.date.fromisoformat(str(s))
     except ValueError:
         stop(f"{what} must be a date like 2027-01-12, not '{s}'.")
+
+
+def num(s):
+    """A number as people type it: 12,000 or 31% or 1.40."""
+    try:
+        return float(str(s).replace(",", "").replace("$", "").strip().rstrip("%"))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"'{s}' isn't a number")
 
 
 def fmt(x):
@@ -206,8 +241,12 @@ def cmd_approve(a):
     cid = next_id(text, "C")
     body = "\n".join(f"{label}: {one_line(plan[key])}" for key, label, _ in FIELDS if one_line(plan.get(key, "")))
     code = code_of(body)
-    save(a.file, text.rstrip() + f"\n\n## {cid} | {title}\nStatus: APPROVED {a.today}\n{START}\n{body}\nCheck code: {code}\n{END}\n")
+    same = [e["id"] for e in entries(text) if e["title"].lower() == title.lower() and e["status"].startswith("APPROVED")]
+    lines = " ".join(line_code(l) for l in plan_lines(body))
+    save(a.file, text.rstrip() + f"\n\n## {cid} | {title}\nStatus: APPROVED {a.today}\n{START}\n{body}\nLine codes: {lines}\nCheck code: {code}\n{END}\n")
     print(f"APPROVED {cid} in {a.file}. Check code {code}. Decide on {end}.")
+    if same:
+        print(f"Note: {', '.join(same)} has the same title and is still open. If this plan replaces it, say so to the team and judge only {cid}.")
     if "lines" in plan:
         print(f"Decision lines for {one_line(plan['measure'])}: {plan['lines']}")
     print("Post the check code somewhere the team can see. If the plan is edited later, the code no longer matches.")
@@ -227,6 +266,37 @@ def uneven(n1, n2, split):
     return 2 * (1 - NormalDist().cdf(math.sqrt(chi)))
 
 
+OLD_NAMES, NEW_NAMES = {"old", "control", "a", "before"}, {"new", "test", "treatment", "variant", "b", "after"}
+
+
+def worlds_rows(path):
+    with open(path, newline="", encoding="utf-8-sig") as f:
+        r = csv.DictReader(f)
+        cols = {c.strip().lower(): c for c in (r.fieldnames or [])}
+        if "group" not in cols or "value" not in cols:
+            stop(f"{path} needs a 'group' column (old or new) and a 'value' column. It has: {', '.join(r.fieldnames or []) or 'no header'}.")
+        rows, odd = [], set()
+        for n, row in enumerate(r, 2):
+            g, v = (row.get(cols["group"]) or "").strip().lower(), (row.get(cols["value"]) or "").strip()
+            if not g and not v:
+                continue
+            if not v:
+                stop(f"Row {n} of {path} has no value. Fill it in or take the world out, and say why.")
+            try:
+                v = float(v.replace(",", "").rstrip("%"))
+            except ValueError:
+                stop(f"Row {n} of {path}: '{v}' isn't a number.")
+            if g in OLD_NAMES:
+                rows.append(("old", v))
+            elif g in NEW_NAMES:
+                rows.append(("new", v))
+            else:
+                odd.add(g)
+        if odd:
+            stop(f"{path} has groups called {', '.join(sorted(odd))}. Use old (no change) and new (the change).")
+    return rows
+
+
 def cmd_read(a):
     text = load(a.file)
     e = next((x for x in entries(text) if x["id"] == a.id.upper()), None)
@@ -236,7 +306,9 @@ def cmd_read(a):
         stop(f"{e['id']} has no approved plan, so there is no rule to judge it by. Treat any result as a lead and plan a test.")
     k = e["plan"]
     if not e["unchanged"]:
-        stop(f"The plan in {e['id']} was edited after approval (its check code doesn't match). Find out what changed and who agreed before judging it.")
+        found = what_changed(e)
+        stop(f"The plan in {e['id']} was edited after approval (its check code doesn't match). Find out what changed and who agreed before judging it."
+             + ("".join(f"\n  {x}" for x in found) if found else "\n  This record has no line codes, so the script can't say which line."))
     if a.code and a.code.strip() != k["Check code"]:
         stop(f"The check code you gave ({a.code.strip()}) isn't the one in the record ({k['Check code']}). The plan was replaced after approval.")
     if e["status"].startswith("DECIDED"):
@@ -259,8 +331,7 @@ def cmd_read(a):
     elif k["Compared by"] == COMPARES["worlds"]:
         if not a.worlds:
             stop("This plan split whole worlds. Give --worlds with columns group (old or new) and value, one row per world.")
-        with open(a.worlds, newline="", encoding="utf-8-sig") as f:
-            rows = [(r["group"].strip().lower(), float(r["value"])) for r in csv.DictReader(f)]
+        rows = worlds_rows(a.worlds)
         old, new = [v for g, v in rows if g == "old"], [v for g, v in rows if g == "new"]
         if min(len(old), len(new)) < 3:
             stop("Fewer than 3 worlds in a group. That can't separate the change from ordinary differences between worlds.")
@@ -281,10 +352,18 @@ def cmd_read(a):
         n1, n2 = a.old[0], a.new[0]
         if min(n1, n2) < 1:
             stop("A group has no players.")
+        if not share and min(a.old[2], a.new[2]) < 0:
+            stop("The spread (standard deviation) can't be below zero.")
         worse_split = uneven(n1, n2, k["Split"])
         if share:
+            if any(x < 0 or x != int(x) for x in a.old + a.new):
+                stop("For a share give whole numbers: players in each group, then how many of them did it. If you only have percentages, work out the counts first (12,000 players at 31% is 3,720).")
             if a.old[1] > n1 or a.new[1] > n2:
                 stop("More players did it than were in the group. Check the export.")
+            base = re.search(r"\d+(?:\.\d+)?", k["Today"].replace(",", ""))
+            rate = a.old[1] / n1 * 100
+            if base and float(base[0]) > 0 and not a.checked and not (float(base[0]) / 5 <= rate <= float(base[0]) * 5):
+                stop(f"The old group came out at {rate:.2f}%, but the plan says today is {k['Today']}. Check the figures are players and how many did it, not percentages. If they're right, run it again with --checked.")
             p1, p2 = a.old[1] / n1, a.new[1] / n2
             half = Z * math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2) * 100
             d, seen = (p2 - p1) * 100, f"old {p1:.2%} of {n1:,.0f}, new {p2:.2%} of {n2:,.0f}"
@@ -430,12 +509,25 @@ def cmd_words(a):
     print(f"Saved to {a.file}.")
 
 
+def cmd_lesson(a):
+    text = load(a.file)
+    e = next((x for x in entries(text) if x["id"] == a.id.upper()), None)
+    if not e:
+        stop(f"No {a.id} in {a.file}.")
+    if not e["status"].startswith(("DECIDED", "NOT VALID", "PAST")):
+        stop(f"{e['id']} hasn't been judged yet. Save the lesson once there's a result.")
+    block = e["block"].rstrip() + f"\nLesson ({a.today}): {one_line(a.text)}"
+    s, t = e["span"]
+    save(a.file, (text[:s] + block + "\n\n" + text[t:]).rstrip() + "\n")
+    print(f"Lesson saved under {e['id']} in {a.file}.")
+
+
 def cmd_list(a):
     es = entries(load(a.file))
     if not es:
         print(f"No changes recorded in {a.file} yet.")
     for e in es:
-        flag = "" if e.get("unchanged", True) else "  ** PLAN EDITED AFTER APPROVAL **"
+        flag = "" if e.get("unchanged", True) else "  ** PLAN EDITED AFTER APPROVAL **" + "".join(f"\n    {x}" for x in what_changed(e))
         due = f" | decide on {e['plan']['Decide on']}" if e["status"].startswith("APPROVED") and "plan" in e else ""
         when = re.search(r"^Date: (.+)$", e["block"], re.M)
         w = re.search(rf"^{re.escape(WORDS)} \(checked (.+?)\): (\d+ of \d+) still to fix", e["block"], re.M)
@@ -452,18 +544,24 @@ def main():
     sub = p.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("size", parents=[common]); s.set_defaults(fn=cmd_size)
     for f in ("--rate", "--mean", "--sd", "--change"):
-        s.add_argument(f, type=float)
+        s.add_argument(f, type=num)
     for f in ("--per-day", "--weeks", "--wait"):
         s.add_argument(f, type=int)
     s = sub.add_parser("approve", parents=[common]); s.set_defaults(fn=cmd_approve); s.add_argument("plan")
     s = sub.add_parser("read", parents=[common]); s.set_defaults(fn=cmd_read); s.add_argument("id")
-    s.add_argument("--old", nargs="+", type=float); s.add_argument("--new", nargs="+", type=float)
-    s.add_argument("--worlds"); s.add_argument("--actual", type=float); s.add_argument("--lesson"); s.add_argument("--code")
+    s.add_argument("--old", nargs="+", type=num); s.add_argument("--new", nargs="+", type=num)
+    s.add_argument("--worlds"); s.add_argument("--actual", type=num); s.add_argument("--lesson"); s.add_argument("--code")
+    s.add_argument("--checked", action="store_true", help="the figures were checked and are right, though far from the plan's today figure")
     s = sub.add_parser("past", parents=[common]); s.set_defaults(fn=cmd_past); s.add_argument("items")
     s = sub.add_parser("words", parents=[common]); s.set_defaults(fn=cmd_words); s.add_argument("id")
     s.add_argument("--pages", required=True); s.add_argument("--add")
+    s = sub.add_parser("lesson", parents=[common]); s.set_defaults(fn=cmd_lesson); s.add_argument("id"); s.add_argument("text")
     s = sub.add_parser("list", parents=[common]); s.set_defaults(fn=cmd_list)
     a = p.parse_args()
+    try:
+        dt.date.fromisoformat(a.today)
+    except ValueError:
+        stop(f"--today must be a date like 2027-01-12, not '{a.today}'.")
     a.fn(a)
 
 
