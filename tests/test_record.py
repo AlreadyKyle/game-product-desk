@@ -162,4 +162,38 @@ class T(unittest.TestCase):
     def test_same_plan_twice_is_flagged(self):
         self.approve(); self.assertIn("same title", self.approve()[1])
 
+    def test_trailing_spaces_cannot_change_the_verdict(self):
+        self.approve(prediction="at least 1.5"); t = self.read()
+        with open(self.f, "w", encoding="utf-8") as f: f.write(t.replace("Better is: higher\n", "Better is: higher   \n"))
+        o = self.run_("read", "C-001", "--old", 10000, 1900, "--new", 10000, 1500)[1]; self.assertIn(": UNDO", o)
+    def test_words_rerun_keeps_the_result(self):
+        d = os.path.join(self.d, "pages"); os.mkdir(d)
+        with open(os.path.join(d, "faq.txt"), "w") as f: f.write("The gate is at level 30.")
+        with open(os.path.join(d, "old.txt"), "wb") as f: f.write("Stra\xdfe gate level 30".encode("cp1252"))
+        with open(os.path.join(d, "._faq.txt"), "wb") as f: f.write(b"\x00\x05\x16\x07\xff")
+        self.approve(); self.run_("words", "C-001", "--pages", d, "--add", self.js([dict(page="faq.txt", says="gate is at level 30", why="moved")]))
+        self.run_("read", "C-001", "--old", 44700, 8502, "--new", 45489, 8279); c, o = self.run_("words", "C-001", "--pages", d)
+        self.assertEqual(c, 0, o); self.assertIn("Result on 2027-02-01: UNDO", self.read()); self.assertIn("Rule: no worse than", self.read())
+    def test_bad_figures_are_refused_not_saved(self):
+        self.approve()
+        for a in (("--old", 44700, 19.0, "--new", 45489, 18.2), ("--old", 44700, 8502.5, "--new", 45489, 8279), ("--old", 40, 0, "--new", 40, 3), ("--old", 44700, 8502, "--new", 45489, -5)):
+            self.assertEqual(self.run_("read", "C-001", *a)[0], 1, a)
+        self.assertIn("Status: APPROVED", self.read())
+    def test_forecast_exactly_on_the_line(self):
+        self.approve(compare="forecast", forecast="1.9 to 2.1", prediction="at least 0.3", kind="average", today="2.0")
+        self.assertIn(": KEEP", self.run_("read", "C-001", "--actual", 2.4)[1])
+    def test_a_plan_approved_after_its_start_is_refused(self):
+        self.assertEqual(self.approve(approved_by="Sam, 2027-01-10")[0], 1)
+    def test_not_valid_is_final(self):
+        self.approve(); self.run_("read", "C-001", "--old", 10000, 1900, "--new", 9000, 1800)
+        self.assertEqual(self.run_("read", "C-001", "--old", 10000, 1900, "--new", 10000, 1800)[0], 1)
+    def test_json_with_bom_and_null_values(self):
+        p = os.path.join(self.d, "b.json")
+        with open(p, "w", encoding="utf-8-sig") as f: json.dump({**PLAN}, f)
+        self.assertEqual(self.run_("approve", p, today="2027-01-03")[0], 0)
+        self.assertEqual(self.run_("past", self.js([dict(date="2025-01-03", title="T", what_happened=None, evidence="none", source="s")]))[0], 1)
+        c, o = self.run_("past", self.js({"items": []})); self.assertEqual(c, 1); self.assertIn("must be a list", o)
+    def test_t_quantile(self):
+        sys.path.insert(0, os.path.dirname(S)); import record
+        for df, want in ((2, 4.303), (3, 3.182), (10, 2.228), (100, 1.984)): self.assertAlmostEqual(record.t975(df), want, places=3)
 if __name__ == "__main__": unittest.main()

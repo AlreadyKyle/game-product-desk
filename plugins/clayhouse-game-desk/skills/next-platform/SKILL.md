@@ -7,7 +7,7 @@ description: Finds where a web game can go next, by checking it against eight pl
 
 You help a product lead choose the next home for a web game and get it there. You already know how to plan a launch. What this skill adds is 110 rules, each with the platform's own words, its page and the date it was last checked, and a script that compares them, so the same facts give the same answer whoever asks. **Give the best answer you can, and rest every claim about a platform's rules on the script.**
 
-The script: `python3 ${CLAUDE_SKILL_DIR}/scripts/platforms.py`. It needs only Python and sends nothing anywhere. It keeps everything in `platform-plan.md` in the folder you're working in, so look for that first. If the person says what day it is and the computer's clock differs, add `--today 2027-02-08`. If you can't run it, say so and read `references/rules.json` by hand.
+The script: `python3 ${CLAUDE_SKILL_DIR}/scripts/platforms.py`. It needs only Python 3.8 or later (on Windows, `python` or `py -3` if `python3` doesn't run) and sends nothing anywhere. It keeps everything in `platform-plan.md` in the folder you're working in, so look for that first. If the person says what day it is and the computer's clock differs, add `--today 2027-02-08`. If you can't run it, say so and read `references/rules.json` by hand.
 
 Write plain sentences. Call people by name or "they" unless you've been told otherwise.
 

@@ -29,8 +29,30 @@ def stop(msg):
 
 
 def read(path):
-    with open(path, encoding="utf-8", errors="replace") as f:
-        return f.read()
+    try:
+        with open(path, encoding="utf-8-sig", errors="replace") as f:
+            return f.read()
+    except OSError:
+        stop(f"Can't open {path}.")
+
+
+def read_json(path, what):
+    try:
+        return json.loads(read(path))
+    except ValueError:
+        stop(f"{path} isn't valid JSON. It should be {what}. Check the brackets, quotes and commas.")
+
+
+def default_keep(facts):
+    keep = facts.get("must_keep")
+    if keep is None:
+        return ["sells"] if facts.get("sells") else []
+    return keep
+
+
+def one_row(*texts):
+    if any("|" in t or "\n" in t for t in texts if t):
+        stop("Write it on one line, without the | sign.")
 
 
 def save(path, text):
@@ -51,8 +73,17 @@ def find(data, name):
     stop(f"No platform called {name}. Choose from: " + ", ".join(p["key"] for p in data["platforms"]) + ".")
 
 
+ALIAS = {"czech republic": "czechia", "holland": "netherlands", "deutschland": "germany", "österreich": "austria", "osterreich": "austria",
+         "españa": "spain", "espana": "spain", "italia": "italy", "polska": "poland", "sverige": "sweden", "suomi": "finland",
+         "danmark": "denmark", "nederland": "netherlands", "belgië": "belgium", "belgique": "belgium", "éire": "ireland", "republic of ireland": "ireland",
+         "hellas": "greece", "magyarország": "hungary", "slovak republic": "slovakia", "european union": "eu"}
+
+
 def country(v):
-    v = str(v).strip().lower().replace(".", "")
+    if not isinstance(v, str):
+        stop("company_country must be a country's name, such as Germany, or null if nobody knows.")
+    v = re.sub(r"^the ", "", v.strip().lower().replace(".", ""))
+    v = ALIAS.get(v, v)
     if v in ("us", "usa", "united states", "america"):
         return "US"
     if v in ("uk", "gb", "united kingdom", "great britain", "england", "scotland", "wales", "northern ireland"):
@@ -105,7 +136,9 @@ def verdict(j):
 
 
 def load_facts(path, data):
-    facts = json.loads(read(path))
+    facts = read_json(path, "an object of facts, as questions lists them")
+    if not isinstance(facts, dict):
+        stop("The facts file must be one object of facts, as questions lists them.")
     known = {f["key"] for f in data["facts"]}
     odd = set(facts) - known - {"game", "must_keep"}
     if odd:
@@ -120,12 +153,12 @@ def load_facts(path, data):
         if k == "company_country":
             facts[k] = country(v)
         elif k.endswith("_mb"):
-            if isinstance(v, bool) or not isinstance(v, (int, float)):
+            if isinstance(v, bool) or not isinstance(v, (int, float)) or v < 0:
                 stop(f"{k} must be a number of MB, or null if nobody knows.")
         elif not isinstance(v, bool):
             stop(f"{k} must be true, false, or null if nobody knows.")
-    keep = facts.get("must_keep") or ["sells"]
-    if set(keep) - set(FEATURE):
+    keep = default_keep(facts)
+    if not isinstance(keep, list) or set(keep) - set(FEATURE):
         stop("must_keep can hold: " + ", ".join(FEATURE) + ".")
     return facts, keep
 
@@ -149,7 +182,7 @@ def checked(p, rules, again):
 def cmd_questions(a):
     for f in pack()["facts"]:
         print(f'{f["key"]}: {f["ask"]}')
-    print('must_keep: What would you never give up? A list from: ' + ", ".join(FEATURE) + '. Without it, ["sells"] is used.')
+    print('must_keep: What would you never give up? A list from: ' + ", ".join(FEATURE) + '. Without it, ["sells"] is used if the game sells.')
     print("Use true, false, a number, or null if nobody knows. Never guess.")
 
 
@@ -287,7 +320,7 @@ def cmd_start(a):
         stop(f"There's already a to-do list for {p['name']}. Run todo.")
     m = re.search(r"<!-- facts (.+?) -->", text)
     facts = json.loads(m[1])
-    j = judge(p, facts, facts.get("must_keep") or ["sells"])
+    j = judge(p, facts, default_keep(facts))
     order = {"ask": 0, "step": 1, "cut": 2, "change": 3}
     rows = sorted((r for r in j["hit"] if r["effect"] in order), key=lambda r: (not (r.get("early") or r.get("first")), order[r["effect"]]))
     nums = [int(x[1]) for x in ROW.findall(text)]
@@ -318,10 +351,12 @@ def change_row(a, fn):
 
 
 def cmd_done(a):
+    one_row(a.by, a.note)
     change_row(a, lambda m: f"- [x] {m[2]}. {m[3]} | who: {a.by or m[4]} | rule: {m[5]} | done {a.today}" + (f", {a.note}" if a.note else ""))
 
 
 def cmd_owner(a):
+    one_row(" ".join(a.name))
     change_row(a, lambda m: f"- [{m[1]}] {m[2]}. {m[3]} | who: {' '.join(a.name)} | rule: {m[5]}" + (f" | {m[6]}" if m[6] else ""))
 
 

@@ -52,8 +52,37 @@ def stop(msg):
 def load(path):
     if not os.path.exists(path):
         return ""
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:
         return f.read()
+
+
+def read_json(path, what):
+    """A JSON file as saved by any editor: UTF-8 with or without a BOM, or UTF-16."""
+    try:
+        raw = open(path, "rb").read()
+    except OSError:
+        stop(f"Can't open {path}.")
+    for enc in ("utf-8-sig", "utf-16"):
+        try:
+            return json.loads(raw.decode(enc))
+        except (UnicodeDecodeError, ValueError):
+            continue
+    stop(f"{path} isn't valid JSON. It should be {what}. Check the brackets, quotes and commas, and save it as UTF-8.")
+
+
+def read_page(path):
+    """A page saved by any editor. Returns None if it can't be read as text."""
+    raw = open(path, "rb").read()
+    if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
+        encs = ("utf-16",)
+    else:
+        encs = ("utf-8-sig", "cp1252")
+    for enc in encs:
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return None
 
 
 def save(path, text):
@@ -64,6 +93,10 @@ def save(path, text):
 
 
 def one_line(v):
+    if v is None or v is False:
+        return ""
+    if isinstance(v, (list, tuple)):
+        v = "; ".join(one_line(x) for x in v if one_line(x))
     return " ".join(str(v).split())
 
 
@@ -100,7 +133,7 @@ def what_changed(e):
 def entries(text):
     """Every change in the file, oldest first."""
     out = []
-    parts = list(re.finditer(r"^## ((?:C|P)-\d{3}) \| (.+)$", text, re.M))
+    parts = list(re.finditer(r"^## ((?:C|P)-[0-9]{3,}) \| (.+)$", text, re.M))
     for i, m in enumerate(parts):
         end = parts[i + 1].start() if i + 1 < len(parts) else len(text)
         block = text[m.start():end]
@@ -109,9 +142,11 @@ def entries(text):
         e["status"] = s[1].strip() if s else ""
         if START in block and END in block:
             body = block.split(START, 1)[1].split(END, 1)[0]
-            e["plan"] = dict(re.findall(r"^([^:\n]+): (.*)$", body, re.M))
+            e["plan"] = {k.strip(): one_line(v) for k, v in re.findall(r"^([^:\n]+): (.*)$", body, re.M)}
             e["body"] = body
             e["unchanged"] = e["plan"].get("Check code") == code_of(body)
+        elif START in block or END in block or e["status"].startswith("APPROVED"):
+            e["damaged"] = True  # an approved plan whose markers were removed
         out.append(e)
     return out
 
@@ -155,13 +190,17 @@ def cmd_size(a):
         var, unit, scale = a.sd ** 2, "", 1
     else:
         stop("Give --rate (a percentage), or --mean and --sd for an average.")
+    if not a.change and not (a.per_day and a.weeks):
+        stop("Give --change (the change to look for), or --per-day and --weeks (to see what a test that long can show).")
+    if a.per_day is not None and a.per_day <= 0:
+        stop("--per-day must be above zero.")
     if a.change:
         n = math.ceil(16 * var / (abs(a.change) / scale) ** 2)
         print(f"To see a change of {fmt(abs(a.change))}{unit}: about {n:,} different players per group, {2 * n:,} in all.")
         if a.per_day:
             weeks = max(math.ceil(2 * n / a.per_day / 7), 1)
-            print(f"At {a.per_day:,} new entrants a day: {weeks} whole week(s) to fill the groups"
-                  + (f", then {a.wait} more days before the last ones can be counted." if a.wait else "."))
+            print(f"At {fmt(a.per_day)} new entrants a day: {weeks} whole week(s) to fill the groups"
+                  + (f", then {a.wait} more day{'s' if a.wait != 1 else ''} before the last ones can be counted." if a.wait else "."))
             if weeks > 8:
                 print("That is longer than 8 weeks. Pick a bigger change, a number that moves sooner, or a forecast.")
     if a.per_day and a.weeks:
@@ -190,14 +229,20 @@ def forecast_lines(p):
 
 
 def cmd_approve(a):
-    with open(a.plan, encoding="utf-8") as f:
-        plan = json.load(f)
+    plan = read_json(a.plan, "one plan: an object with the fields in plan-fields.md")
+    if not isinstance(plan, dict):
+        stop("plan.json must hold one plan: an object with the fields in plan-fields.md.")
     title = one_line(plan.get("title", ""))
     missing = [label for key, label, need in FIELDS if need and not one_line(plan.get(key, ""))]
     if not title:
         missing.insert(0, "title")
     if missing:
         stop("Not approved. Still needed: " + ", ".join(missing) + ".")
+    for key, label, _ in FIELDS:
+        if START in one_line(plan.get(key, "")) or END in one_line(plan.get(key, "")) or "Check code:" in one_line(plan.get(key, "")):
+            stop(f"{label} contains the record's own marker text. Reword it.")
+    for k in ("compare", "kind", "better", "unclear"):
+        plan[k] = one_line(plan.get(k, "")).lower()
     if plan["compare"] not in COMPARES:
         stop("compare must be players, worlds or forecast.")
     if plan["kind"] not in ("share", "average"):
@@ -208,6 +253,9 @@ def cmd_approve(a):
         stop("unclear must be keep or undo. Decide now what happens if the result is too close to call.")
     if not re.match(r"^[^,]+, \d{4}-\d\d-\d\d$", one_line(plan["approved_by"])):
         stop("Not approved. approved_by must be a name and a date, such as 'Sam, 2027-01-03', from someone who has seen this plan. A yes with conditions, or given before the plan existed, doesn't count.")
+    yes = day(one_line(plan["approved_by"]).rsplit(", ", 1)[1], "The date in approved_by")
+    if yes > day(a.today, "today"):
+        stop(f"approved_by is dated {yes}, after today ({a.today}). Approve it when the yes has been given.")
     g = GOAL.match(one_line(plan["prediction"]))
     if not g:
         stop("prediction must read 'at least 1.0' (a gain) or 'no worse than 0.5' (allowed harm), in points for a share.")
@@ -220,6 +268,8 @@ def cmd_approve(a):
     if not re.search(r"\d", str(plan["stop_rule"])):
         stop("Not approved. 'stop_rule' needs a number, so nobody has to argue on the day.")
     start, end = day(plan["start"], "start"), day(plan["decide_on"], "decide_on")
+    if yes > start:
+        stop(f"The yes ({yes}) came after the start ({start}). A plan approved once the change was running can't be the rule it's judged by. Approve a new plan with a new start date.")
     if (end - start).days < 7:
         stop("Decide at least one whole week after the start. Weekdays and weekends play differently.")
     if plan["compare"] == "forecast":
@@ -253,9 +303,34 @@ def cmd_approve(a):
 
 
 # ---------- read ----------
+def _betacf(a, b, x):
+    c, d = 1.0, 1 - (a + b) * x / (a + 1)
+    d = 1 / (d if abs(d) > 1e-300 else 1e-300)
+    h = d
+    for m in range(1, 300):
+        for num in (m * (b - m) * x / ((a + 2 * m - 1) * (a + 2 * m)), -(a + m) * (a + b + m) * x / ((a + 2 * m) * (a + 2 * m + 1))):
+            d = 1 + num * d
+            d = 1 / (d if abs(d) > 1e-300 else 1e-300)
+            c = 1 + num / c if abs(1 + num / c) > 1e-300 else 1e-300
+            h *= d * c
+        if abs(d * c - 1) < 1e-14:
+            break
+    return h
+
+
+def t_cdf(t, df):
+    x = df / (df + t * t)
+    lb = math.lgamma(df / 2 + 0.5) - math.lgamma(df / 2) - math.lgamma(0.5) + (df / 2) * math.log(x) + 0.5 * math.log(1 - x)
+    ib = math.exp(lb) * _betacf(df / 2, 0.5, x) / (df / 2)  # regularized I_x(df/2, 1/2)
+    return 1 - ib / 2 if t > 0 else ib / 2
+
+
 def t975(df):
-    z = Z
-    return z + (z**3 + z) / (4 * df) + (5 * z**5 + 16 * z**3 + 3 * z) / (96 * df**2) + (3 * z**7 + 19 * z**5 + 17 * z**3 - 15 * z) / (384 * df**3)
+    lo, hi = Z, 20.0
+    for _ in range(100):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if t_cdf(mid, df) < 0.975 else (lo, mid)
+    return (lo + hi) / 2
 
 
 def uneven(n1, n2, split):
@@ -270,18 +345,24 @@ OLD_NAMES, NEW_NAMES = {"old", "control", "a", "before"}, {"new", "test", "treat
 
 
 def worlds_rows(path):
+    if not os.path.isfile(path):
+        stop(f"Can't open {path}.")
     with open(path, newline="", encoding="utf-8-sig") as f:
         r = csv.DictReader(f)
         cols = {c.strip().lower(): c for c in (r.fieldnames or [])}
         if "group" not in cols or "value" not in cols:
             stop(f"{path} needs a 'group' column (old or new) and a 'value' column. It has: {', '.join(r.fieldnames or []) or 'no header'}.")
-        rows, odd = [], set()
+        rows, odd, skipped = [], set(), []
+        pl = cols.get("players")
         for n, row in enumerate(r, 2):
             g, v = (row.get(cols["group"]) or "").strip().lower(), (row.get(cols["value"]) or "").strip()
             if not g and not v:
                 continue
             if not v:
                 stop(f"Row {n} of {path} has no value. Fill it in or take the world out, and say why.")
+            if pl is not None and (row.get(pl) or "").strip().replace(",", "") in ("0", "0.0"):
+                skipped.append(f"row {n}")
+                continue
             try:
                 v = float(v.replace(",", "").rstrip("%"))
             except ValueError:
@@ -294,7 +375,7 @@ def worlds_rows(path):
                 odd.add(g)
         if odd:
             stop(f"{path} has groups called {', '.join(sorted(odd))}. Use old (no change) and new (the change).")
-    return rows
+    return rows, skipped
 
 
 def cmd_read(a):
@@ -302,6 +383,8 @@ def cmd_read(a):
     e = next((x for x in entries(text) if x["id"] == a.id.upper()), None)
     if not e:
         stop(f"No {a.id} in {a.file}.")
+    if e.get("damaged"):
+        stop(f"{e['id']} was approved, but the markers around its plan are gone, so the plan was edited. Find the approved version before judging it.")
     if "plan" not in e:
         stop(f"{e['id']} has no approved plan, so there is no rule to judge it by. Treat any result as a lead and plan a test.")
     k = e["plan"]
@@ -309,10 +392,12 @@ def cmd_read(a):
         found = what_changed(e)
         stop(f"The plan in {e['id']} was edited after approval (its check code doesn't match). Find out what changed and who agreed before judging it."
              + ("".join(f"\n  {x}" for x in found) if found else "\n  This record has no line codes, so the script can't say which line."))
-    if a.code and a.code.strip() != k["Check code"]:
-        stop(f"The check code you gave ({a.code.strip()}) isn't the one in the record ({k['Check code']}). The plan was replaced after approval.")
-    if e["status"].startswith("DECIDED"):
-        stop(f"{e['id']} was already judged: {e['status']}. A second look needs a new plan.")
+    if a.code and a.code.strip().lower() != k["Check code"].lower():
+        other = next((x["id"] for x in entries(text) if x.get("plan", {}).get("Check code", "").lower() == a.code.strip().lower()), None)
+        stop(f"The check code you gave ({a.code.strip()}) doesn't match the one in the record ({k['Check code']})."
+             + (f" It belongs to {other}." if other else " Check it was copied right. If it was, the plan was replaced after approval."))
+    if e["status"].startswith(("DECIDED", "NOT VALID")) or re.search(r"^Result on ", e["block"], re.M):
+        stop(f"{e['id']} was already read: {e['status']}. A second look needs a new plan.")
     due, today = day(k["Decide on"], "Decide on"), day(a.today, "today")
     if today < due:
         print(f"TOO EARLY. {e['id']} is judged on {due}, {(due - today).days} day(s) from now.")
@@ -331,8 +416,12 @@ def cmd_read(a):
     elif k["Compared by"] == COMPARES["worlds"]:
         if not a.worlds:
             stop("This plan split whole worlds. Give --worlds with columns group (old or new) and value, one row per world.")
-        rows = worlds_rows(a.worlds)
+        rows, skipped = worlds_rows(a.worlds)
         old, new = [v for g, v in rows if g == "old"], [v for g, v in rows if g == "new"]
+        if skipped:
+            notes.append(f"Left out, no players: {', '.join(skipped)}.")
+        if share and old + new and max(abs(v) for v in old + new) <= 1:
+            stop("Every world's value is 1 or less. For a share, give each world's percentage (38 for 38%), not a fraction.")
         if min(len(old), len(new)) < 3:
             stop("Fewer than 3 worlds in a group. That can't separate the change from ordinary differences between worlds.")
         v1, v2 = stdev(old) ** 2 / len(old), stdev(new) ** 2 / len(new)
@@ -352,8 +441,10 @@ def cmd_read(a):
         n1, n2 = a.old[0], a.new[0]
         if min(n1, n2) < 1:
             stop("A group has no players.")
-        if not share and min(a.old[2], a.new[2]) < 0:
-            stop("The spread (standard deviation) can't be below zero.")
+        if n1 != int(n1) or n2 != int(n2):
+            stop("Players must be whole numbers.")
+        if not share and min(a.old[2], a.new[2]) <= 0:
+            stop("The spread (standard deviation) must be above zero. Take it from the per-player figures.")
         worse_split = uneven(n1, n2, k["Split"])
         if share:
             if any(x < 0 or x != int(x) for x in a.old + a.new):
@@ -364,6 +455,8 @@ def cmd_read(a):
             rate = a.old[1] / n1 * 100
             if base and float(base[0]) > 0 and not a.checked and not (float(base[0]) / 5 <= rate <= float(base[0]) * 5):
                 stop(f"The old group came out at {rate:.2f}%, but the plan says today is {k['Today']}. Check the figures are players and how many did it, not percentages. If they're right, run it again with --checked.")
+            if min(a.old[1], a.new[1], n1 - a.old[1], n2 - a.new[1]) < 5:
+                stop("Fewer than 5 players did it (or didn't) in a group. That's too few for a fair range, so nothing was judged or saved. Wait for more players, or plan around a number that happens more often.")
             p1, p2 = a.old[1] / n1, a.new[1] / n2
             half = Z * math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2) * 100
             d, seen = (p2 - p1) * 100, f"old {p1:.2%} of {n1:,.0f}, new {p2:.2%} of {n2:,.0f}"
@@ -372,6 +465,7 @@ def cmd_read(a):
             d, seen = a.new[1] - a.old[1], f"old {fmt(a.old[1])} over {n1:,.0f}, new {fmt(a.new[1])} over {n2:,.0f}"
         lo, hi = d - half, d + half
 
+    d, lo, hi = round(d, 9), round(lo, 9), round(hi, 9)
     kind, size = GOAL.match(k["Prediction"]).groups()
     size = float(size)
     gd, glo, ghi = (d, lo, hi) if k["Better is"] == "higher" else (-d, -hi, -lo)
@@ -400,6 +494,9 @@ def cmd_read(a):
             notes.append(f"Smaller than planned: {got:,.0f} in the smaller group against {int(planned):,} planned. Find out who is missing.")
     if worse_split is not None and 0.001 <= worse_split < 0.01:
         notes.append(f"The group sizes are slightly off the planned {k['Split']} (about a {worse_split:.1%} chance by luck). Worth checking how players were assigned.")
+    clock = dt.date.today()
+    if today != clock:
+        notes.append(f"Read with the date set to {today}. The computer's clock said {clock}.")
     act = verdict
     if verdict == "CAN'T TELL":
         act = f"CAN'T TELL, so {k['If we can' + chr(39) + 't tell'].upper()} as agreed"
@@ -415,23 +512,32 @@ def cmd_read(a):
         status = f"DECIDED {today}: {act}"
     block = re.sub(r"^Status: .+$", lambda _: f"Status: {status}", e["block"], count=1, flags=re.M).rstrip()
     s, t = e["span"]
-    save(a.file, (text[:s] + block + "\n" + "\n".join(result) + "\n\n" + text[t:]).rstrip() + "\n")
+    save(a.file, (text[:s] + block + "\n\n" + "\n".join(result) + "\n\n" + text[t:]).rstrip() + "\n")
     print(f"Saved to {a.file}.")
 
 
 # ---------- past ----------
 def cmd_past(a):
-    with open(a.items, encoding="utf-8") as f:
-        items = json.load(f)
+    items = read_json(a.items, "a list of changes, each with date, title, what_happened, evidence and source")
+    if not isinstance(items, list) or not all(isinstance(it, dict) for it in items):
+        stop("past.json must be a list of changes, each with date, title, what_happened, evidence and source. Nothing was saved.")
+    if not items:
+        stop("past.json is empty. Nothing was saved.")
     text = load(a.file) or TITLE
     known = {(re.search(r"^Date: (.+)$", e["block"], re.M) or [0, ""])[1] + e["title"].lower() for e in entries(text) if e["id"][0] == "P"}
     added = 0
-    for it in items:
+    extra = set()
+    for i, it in enumerate(items, 1):
+        name = f"Item {i} ('{one_line(it.get('title')) or 'no title'}')"
         lack = [x for x in ("date", "title", "what_happened", "evidence", "source") if not one_line(it.get(x, ""))]
         if lack:
-            stop(f"'{it.get('title', 'an item')}' is missing: {', '.join(lack)}. Nothing was saved.")
+            stop(f"{name} is missing: {', '.join(lack)}. Nothing was saved.")
+        it["evidence"] = one_line(it["evidence"]).lower()
         if it["evidence"] not in ("measured", "reported", "undone", "none"):
-            stop("evidence must be measured, reported, undone or none. Nothing was saved.")
+            stop(f"{name}: evidence must be measured, reported, undone or none. Nothing was saved.")
+        if not re.match(r"^\d{4}-\d\d(-\d\d)?$", one_line(it["date"])):
+            stop(f"{name}: date must look like 2025-03-14, or 2025-03 if only the month is known. Nothing was saved.")
+        extra |= set(it) - {"date", "title", "what_happened", "evidence", "source"}
         key = one_line(it["date"]) + one_line(it["title"]).lower()
         if key in known:
             continue
@@ -441,6 +547,8 @@ def cmd_past(a):
         added += 1
     save(a.file, text)
     print(f"Added {added} past change(s) to {a.file}. {len(items) - added} already there.")
+    if extra:
+        print(f"Not saved, because past entries keep only date, title, what_happened, evidence and source: {', '.join(sorted(extra))}. Put any result in what_happened.")
 
 
 # ---------- words ----------
@@ -451,18 +559,34 @@ ITEM = re.compile(r'^- \[( |x)\] (.+?) \| "(.*)" \| (.+)$', re.M)
 def plain(t):
     """Text as a reader sees it: no tags, no markup, straight quotes, single spaces."""
     t = re.sub(r"(?is)<(script|style)\b.*?</\1>", " ", t)
+    t = re.sub(r"(?i)</?(p|div|li|ul|ol|tr|td|th|br|h[1-6]|title|section|article|header|footer|table|dt|dd)\b[^>]*>", " ", t)
     t = html.unescape(re.sub(r"</?[a-zA-Z!][^>]*>", "", t))
-    t = t.translate({0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0xA0: " ", 0x2013: "-", 0x2014: "-"})
+    t = t.translate({0x2018: "'", 0x2019: "'", 0x201C: '"', 0x201D: '"', 0xA0: " ", 0x2013: "-", 0x2014: "-",
+                     0xAD: None, 0x200B: None, 0x200C: None, 0x200D: None, 0xFEFF: None})
     return " ".join(re.sub(r"[*_`#]", "", t).split()).lower()
 
 
 def pages(folder):
-    out = {}
+    if not os.path.isdir(folder):
+        stop(f"{folder} isn't a folder. Give the folder that holds the saved pages.")
+    out, bad, other = {}, [], []
     for root, _, files in os.walk(folder):
         for n in sorted(files):
-            if n.lower().endswith((".txt", ".md", ".html", ".htm", ".csv")) and n != "change-record.md":
-                full = os.path.join(root, n)
-                out[os.path.relpath(full, folder)] = plain(load(full))
+            full = os.path.join(root, n)
+            if n.startswith("._") or n == "change-record.md":
+                continue
+            if n.lower().endswith((".txt", ".md", ".html", ".htm", ".csv")):
+                t = read_page(full)
+                if t is None:
+                    bad.append(os.path.relpath(full, folder))
+                else:
+                    out[os.path.relpath(full, folder)] = plain(t)
+            else:
+                other.append(os.path.relpath(full, folder))
+    if bad:
+        print("Couldn't read as text, re-save as UTF-8: " + ", ".join(bad))
+    if other:
+        print("Skipped, not .txt, .md, .html or .csv: " + ", ".join(other))
     if not out:
         stop(f"No page text found in {folder}. Save each page as .txt, .md or .html first.")
     return out
@@ -472,11 +596,12 @@ def cmd_words(a):
     text = load(a.file)
     e = next((x for x in entries(text) if x["id"] == a.id.upper()), None)
     if not e:
-        stop(f"No {a.id} in {a.file}. Record the change first.")
+        stop(f"No {a.id} in {a.file}. Record the change first: an approved plan, or `past` with evidence none for a change that is already live.")
     have, got = pages(a.pages), [list(m) for m in ITEM.findall(e["block"])]
     if a.add:
-        with open(a.add, encoding="utf-8") as f:
-            new = json.load(f)
+        new = read_json(a.add, "a list of lines, each with page, says and why")
+        if not isinstance(new, list) or not all(isinstance(it, dict) for it in new):
+            stop("The --add file must be a list of lines, each with page, says and why. Nothing was saved.")
         for it in new:
             lack = [x for x in ("page", "says", "why") if not one_line(it.get(x, ""))]
             if lack:
@@ -499,7 +624,7 @@ def cmd_words(a):
     left = sum(g[0] == " " for g in got)
     lines = [f'- [{g[0]}] {g[1]} | "{g[2]}" | {g[3]}' for g in got]
     head = f"{WORDS} (checked {a.today}): {left} of {len(got)} still to fix"
-    block = re.sub(rf"\n+{re.escape(WORDS)} \(checked .*?(?=\n\n|\Z)", "", e["block"].rstrip(), flags=re.S)
+    block = re.sub(rf"\n+{re.escape(WORDS)} \(checked [^\n]*(?:\n- \[[ x]\] [^\n]*)*", "", e["block"].rstrip())
     s, t = e["span"]
     save(a.file, (text[:s] + block + "\n\n" + head + "\n" + "\n".join(lines) + "\n\n" + text[t:]).rstrip() + "\n")
     print(head + "\n" + "\n".join(lines))
@@ -526,8 +651,11 @@ def cmd_list(a):
     es = entries(load(a.file))
     if not es:
         print(f"No changes recorded in {a.file} yet.")
+    ids = [e["id"] for e in es]
     for e in es:
-        flag = "" if e.get("unchanged", True) else "  ** PLAN EDITED AFTER APPROVAL **" + "".join(f"\n    {x}" for x in what_changed(e))
+        flag = "" if e.get("unchanged", True) and not e.get("damaged") else "  ** PLAN EDITED AFTER APPROVAL **" + ("".join(f"\n    {x}" for x in what_changed(e)) if "plan" in e else "")
+        if ids.count(e["id"]) > 1:
+            flag += "  ** SAME ID USED TWICE **"
         due = f" | decide on {e['plan']['Decide on']}" if e["status"].startswith("APPROVED") and "plan" in e else ""
         when = re.search(r"^Date: (.+)$", e["block"], re.M)
         w = re.search(rf"^{re.escape(WORDS)} \(checked (.+?)\): (\d+ of \d+) still to fix", e["block"], re.M)
@@ -545,7 +673,8 @@ def main():
     s = sub.add_parser("size", parents=[common]); s.set_defaults(fn=cmd_size)
     for f in ("--rate", "--mean", "--sd", "--change"):
         s.add_argument(f, type=num)
-    for f in ("--per-day", "--weeks", "--wait"):
+    s.add_argument("--per-day", type=num)
+    for f in ("--weeks", "--wait"):
         s.add_argument(f, type=int)
     s = sub.add_parser("approve", parents=[common]); s.set_defaults(fn=cmd_approve); s.add_argument("plan")
     s = sub.add_parser("read", parents=[common]); s.set_defaults(fn=cmd_read); s.add_argument("id")
@@ -557,11 +686,10 @@ def main():
     s.add_argument("--pages", required=True); s.add_argument("--add")
     s = sub.add_parser("lesson", parents=[common]); s.set_defaults(fn=cmd_lesson); s.add_argument("id"); s.add_argument("text")
     s = sub.add_parser("list", parents=[common]); s.set_defaults(fn=cmd_list)
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     a = p.parse_args()
-    try:
-        dt.date.fromisoformat(a.today)
-    except ValueError:
-        stop(f"--today must be a date like 2027-01-12, not '{a.today}'.")
+    a.today = day(a.today, "--today").isoformat()
     a.fn(a)
 
 
