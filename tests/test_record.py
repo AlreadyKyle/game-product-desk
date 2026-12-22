@@ -3,9 +3,9 @@ import json, os, re, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 S = os.path.join(HERE, "../plugins/clayhouse-game-desk/skills/change-record/scripts/record.py")
 PLAN = dict(title="Move the first gate from level 30 to 40", change="First gate at level 40, not 30", why="Fewer players hit a wall early",
-    who="All new players", compare="players", measure="Day-7 return", kind="share", better="higher", today="19.0%", prediction="no worse than 0.5",
+    who="All new players", compare="players", measure="Day-7 return", counted_as="New players who play again 7 days after first play, out of all new players that day, from the daily cohort report", kind="share", better="higher", today="19.0%", prediction="no worse than 0.5",
     unclear="undo", start="2027-01-04", decide_on="2027-02-01", stop_rule="Day-1 return falls 3 points", undo_how="Set gate back to 30",
-    per_group="45,000", can_see="Yes, in four weeks", guardrails="Day-1 return, rounds played", holdout="None, one-way change", tried_before="Nothing on record", owner="Sam", approved_by="Sam, 2027-01-03")
+    per_group="45,000", can_see="Yes, in four weeks", guardrails="Day-1 return, rounds played", holdout="None, one-way change", tried_before="Nothing on record", owner="Sam", approved_by="Sam, 2027-01-03", events="none")
 
 class T(unittest.TestCase):
     def setUp(self):
@@ -30,7 +30,7 @@ class T(unittest.TestCase):
         self.assertIn("slightly off", o); self.assertIn("DECIDED 2027-02-01: UNDO", self.read())
     def test_every_required_field(self):
         for k in PLAN:
-            if k in ("compare", "kind", "better", "unclear"): continue
+            if k in ("compare", "kind", "better", "unclear", "events"): continue
             c, o = self.approve(**{k: ""}); self.assertEqual(c, 1, k); self.assertFalse(os.path.exists(self.f))
     def test_bad_values(self):
         for k in (dict(prediction="better"), dict(prediction="at least 0"), dict(prediction="no worse than -1"), dict(today="unknown"), dict(stop_rule="if it looks bad"),
@@ -196,4 +196,82 @@ class T(unittest.TestCase):
     def test_t_quantile(self):
         sys.path.insert(0, os.path.dirname(S)); import record
         for df, want in ((2, 4.303), (3, 3.182), (10, 2.228), (100, 1.984)): self.assertAlmostEqual(record.t975(df), want, places=3)
+    # 0.5.0: metric lock, locked verdicts, before and after reads, history, economy. Dec 22 2026.
+    BA = dict(compare="before_after", before="2027-01-04 to 2027-01-17", after="2027-01-18 to 2027-01-31", swing="0.3",
+              start="2027-01-18", decide_on="2027-02-01", kind="average", measure="Revenue per daily player", today="0.48", prediction="no worse than 0.05", events="none")
+    def test_title_is_locked(self):
+        self.approve(); t = self.read(); open(self.f, "w").write(t.replace("| Move the first gate from level 30 to 40", "| Move the first gate"))
+        o = self.run_("list")[1]; self.assertIn("EDITED", o); self.assertIn("heading changed", o)
+        self.assertEqual(self.run_("read", "C-001", *self.A)[0], 1)
+    def test_metric_definition_is_required_and_locked(self):
+        self.assertEqual(self.approve(counted_as="")[0], 1); self.assertEqual(self.approve(counted_as="Day-7 return")[0], 1)
+        self.approve(); t = self.read(); open(self.f, "w").write(t.replace("daily cohort report", "weekly cohort report"))
+        self.assertIn("changed or added: Counted as", self.run_("read", "C-001", *self.A)[1])
+    def test_verdict_is_locked(self):
+        self.approve(); self.run_("read", "C-001", *self.A); self.assertNotIn("EDITED", self.run_("list")[1])
+        t = self.read(); open(self.f, "w").write(t.replace(": UNDO", ": KEEP"))
+        o = self.run_("list")[1]; self.assertIn("VERDICT EDITED", o)
+        self.assertIn("VERDICT EDITED", self.run_("find", "gate")[1])
+    def test_lesson_and_words_after_the_verdict_keep_it_valid(self):
+        self.approve(); self.run_("read", "C-001", *self.A); self.run_("lesson", "C-001", "Try worlds")
+        self.assertNotIn("EDITED", self.run_("list")[1])
+    def test_before_after(self):
+        for before, after, want in ((0.48, 0.80, "KEEP"), (0.48, 0.10, "UNDO"), (0.48, 0.30, "CAN'T TELL")):
+            self.setUp(); c, o = self.approve(**self.BA); self.assertEqual(c, 0, o); self.assertIn("change from before to after: keep", o)
+            c, o = self.run_("read", "C-001", "--before", before, "--after", after); self.assertEqual(c, 0, o); self.assertIn(": " + want, o); self.assertIn("weeks before", o)
+        self.assertEqual(self.run_("read", "C-001", "--actual", 1)[0], 1)
+    def test_before_after_lines_match_the_verdict(self):
+        for better in ("higher", "lower"):
+            for pred in ("no worse than 0.05", "at least 0.2", "at least 0.5"):
+                for x in (-0.6, -0.3, -0.25, -0.1, 0, 0.1, 0.25, 0.3, 0.45, 0.6):
+                    self.setUp(); o = self.approve(**{**self.BA, "better": better, "prediction": pred})[1]
+                    m = re.search(r"keep (.+?), undo (.+?), anything", o)
+                    def hit(t):
+                        n = float(re.search(r"-?[\d.]+", t)[0])
+                        return x > n if t.startswith("above") else x < n if t.startswith("below") else x >= n if t.endswith("higher") else x <= n
+                    want = "KEEP" if hit(m[1]) else "UNDO" if hit(m[2]) else "CAN'T TELL"
+                    self.assertIn(": " + want, self.run_("read", "C-001", "--before", 1, "--after", round(1 + x, 6))[1], (better, pred, x, m[0]))
+    def test_before_after_windows_must_be_fair(self):
+        for k in (dict(after="2027-01-18 to 2027-01-27"), dict(before="2027-01-04 to 2027-01-18"), dict(after="2027-01-11 to 2027-01-24"),
+                  dict(decide_on="2027-01-25"), dict(swing="0"), dict(swing="small"), dict(events=""), dict(before="Jan 4 to 17")):
+            c, o = self.approve(**{**self.BA, **k}); self.assertEqual(c, 1, (k, o))
+    def test_holidays_must_be_named(self):
+        xmas = dict(self.BA, before="2026-12-07 to 2026-12-20", after="2026-12-21 to 2027-01-03", start="2026-12-21", decide_on="2027-01-04", approved_by="Sam, 2026-12-01")
+        c, o = self.run_("approve", self.js({**PLAN, **xmas}), today="2026-12-01"); self.assertEqual(c, 1); self.assertIn("Christmas", o)
+        c, o = self.run_("approve", self.js({**PLAN, **xmas, "events": "Christmas and New Year in the after window only: read it again in late January before acting"}), today="2026-12-01")
+        self.assertEqual(c, 0, o)
+        c, o = self.approve(compare="forecast", forecast="18 to 19", start="2027-11-01", decide_on="2027-12-06", events="none"); self.assertIn("Thanksgiving", o)
+    def test_overlap_is_flagged(self):
+        self.approve(**self.BA); c, o = self.approve(**{**self.BA, "title": "Shop prices"}); self.assertIn("Overlap: C-001", o)
+        o = self.run_("read", "C-002", "--before", 0.48, "--after", 0.5)[1]; self.assertIn("Also in this window: C-001", o)
+    def test_guardrail_line(self):
+        self.assertEqual(self.approve(guardrail_line="watch revenue")[0], 1)
+        self.approve(guardrail_line="Revenue per player: undo below 0.42"); self.assertEqual(self.run_("read", "C-001", *self.A)[0], 1)
+        self.setUp(); self.approve(prediction="at least 1.5", guardrail_line="Revenue per player: undo below 0.42")
+        o = self.run_("read", "C-001", "--old", 10000, 1900, "--new", 10000, 2300, "--guardrail", 0.40)[1]
+        self.assertIn("Result on 2027-02-01: UNDO", o); self.assertIn("On the main number alone it was KEEP", o)
+        self.setUp(); self.approve(prediction="at least 1.5", guardrail_line="Revenue per player: undo below 0.42")
+        o = self.run_("read", "C-001", "--old", 10000, 1900, "--new", 10000, 2300, "--guardrail", 0.45)[1]; self.assertIn(": KEEP", o); self.assertIn("inside its line", o)
+    def test_swing(self):
+        c, o = self.run_("swing", 3.4, 3.5, 3.3, 3.6, 3.4, 3.5); self.assertEqual(c, 0); self.assertIn("Normal swing: 0.38", o)
+        self.assertEqual(self.run_("swing", 1, 2)[0], 1)
+    def test_find(self):
+        self.run_("past", self.js([dict(date="2025-06-02", title="Daily bonus cut from 500 to 300 coins", what_happened="Day-7 return fell about a point; put back after 3 weeks", evidence="reported", source="patch notes 2.4")]))
+        self.approve(); self.run_("read", "C-001", *self.A); self.run_("lesson", "C-001", "Gate moves need worlds")
+        o = self.run_("find", "what", "happened", "last", "time", "we", "cut", "the", "daily", "bonuses")[1]; self.assertIn("P-001", o); self.assertIn("2025-06-02", o); self.assertIn("leads, not verdicts", o)
+        o = self.run_("find", "gate")[1]; self.assertIn("C-001", o); self.assertIn("Result on 2027-02-01: UNDO", o); self.assertIn("Lesson: Gate moves need worlds", o)
+        o = self.run_("find", "starter", "pack")[1]; self.assertIn("Nothing on record", o)
+        self.assertIn("Closest", self.run_("find", "gate", "piano")[1])
+    def test_past_from_csv(self):
+        p = os.path.join(self.d, "p.csv"); open(p, "w").write("Date,Title,What happened,Evidence,Source\n2025-03,Spring sale,Revenue up,reported,Q1 review\n,,,,\n")
+        c, o = self.run_("past", p); self.assertEqual(c, 0, o); self.assertIn("Added 1", o); self.assertIn("Status: PAST, no approved plan", self.read())
+    def test_economy(self):
+        bad = [dict(currency="coins", sources=["daily wheel +500"], sinks=[])]
+        self.assertEqual(self.run_("economy", self.js(bad))[0], 1); self.assertEqual(self.approve(economy=bad)[0], 1)
+        ok = [dict(currency="coins", sources=["daily wheel +500"], sinks=["slots"]), dict(currency="gems", sources=["season pass"], no_sink_because="capped at 50 a season")]
+        c, o = self.run_("economy", self.js(ok)); self.assertEqual(c, 0, o)
+        c, o = self.approve(economy=ok); self.assertEqual(c, 0, o); self.assertIn("Economy: coins: new sources daily wheel +500; new sinks slots | gems:", self.read())
+        p = os.path.join(self.d, "f.csv"); open(p, "w").write("group,currency,period,earned,spent\nnew,coins,before,100,90\nnew,coins,after,180,90\nreturning,coins,before,107,100\nreturning,coins,after,60,42\n")
+        c, o = self.run_("flows", "C-001", "--csv", p); self.assertEqual(c, 0, o); self.assertIn("2 of 2 to check", o); self.assertIn("piling up", o); self.assertIn("spending fell", o)
+        self.assertNotIn("EDITED", self.run_("list")[1]); self.run_("flows", "C-001", "--csv", p); self.assertEqual(self.read().count("Economy after"), 1)
 if __name__ == "__main__": unittest.main()

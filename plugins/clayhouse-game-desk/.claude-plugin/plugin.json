@@ -1,8 +1,8 @@
 {
   "name": "clayhouse-game-desk",
   "displayName": "Game Product Desk",
-  "version": "0.4.4",
-  "description": "The plan you approved is the plan you're judged by: agree the goal before a game change ships, and judge the result by it. Also checks eight platforms' rules for a web game's next home.",
+  "version": "0.5.0",
+  "description": "The plan you approved is the plan you're judged by: agree the goal and how it's counted before a live game change ships, judge the result by it, including changes shipped to everyone, and keep a searchable record of what was tried. Also checks eight platforms' rules for a web game's next home.",
   "author": {
     "name": "Clayhouse",
     "url": "https://clayhouse.studio"
