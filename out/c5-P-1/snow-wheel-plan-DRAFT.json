@@ -1,0 +1,46 @@
+{
+  "_status": "DRAFT, not approved. Theo approved the winter event, not this way of judging the Snow Wheel. Fill the empty fields, get a named yes to this plan, then run: record.py approve snow-wheel-plan-DRAFT.json",
+  "_still_needed": [
+    "start and decide_on: the event's real dates (decide_on = start + 14 days + 1 day for the count to land)",
+    "today: current share of last-14-day players who log in on 5+ of 14 days (from a normal, non-holiday fortnight)",
+    "per_group and can_see: daily player count, then run record.py size with it",
+    "prediction: confirm 'at least 2.0' points is the lift that makes the wheel worth keeping",
+    "stop_rule and guardrail_line: today's coin-pack revenue per player, so the 20% lines become real numbers",
+    "economy sink: the event coin sink (assumed: a winter shop) or a written reason none is needed",
+    "tried_before: anyone who remembers a past wheel or daily free-spin feature",
+    "owner and approved_by"
+  ],
+  "title": "Snow Wheel daily free spins (winter event)",
+  "change": "During the winter event, players get a Snow Wheel with 3 free spins a day; each spin gives 200 to 800 coins (up to 2,400 coins a day; about 1,500 if prizes average 500, which is unconfirmed).",
+  "why": "Assumed goal (not stated yet): get players to come back on more days during the event.",
+  "who": "All players during the event, except a 10% holdout who do not see the wheel for the first 14 event days.",
+  "compare": "players",
+  "split": "10/90",
+  "measure": "Share of players who log in on 5 or more of the first 14 event days",
+  "counted_as": "Players who logged in at least once in the 14 days before the event starts, assigned to wheel or holdout at random by player ID before the start; for each, count distinct calendar days (server time) with a session_start event in event days 1 to 14, from the daily login report; share = players with 5+ days / all players in that group. Players who join after the start are not counted.",
+  "kind": "share",
+  "better": "higher",
+  "today": "",
+  "prediction": "at least 2.0",
+  "per_group": "",
+  "can_see": "",
+  "steps": "Before start: confirm coins cannot be gifted or traded between players (if they can, switch to a forecast against last year's event weeks); confirm the coin sink is live; fix the holdout list. Day 1 to 7: watch coin-pack revenue per player, wheel vs holdout; if the wheel group is 20% or more below, stop (see stop rule). Day 14: holdout ends and gets the wheel for the rest of the event. Day 15: read the main number with record.py read; keep means bring the wheel back in future events; undo means do not repeat it as designed; too close to call means keep. Day 15: also run record.py flows on per-group coins earned and spent before and after.",
+  "unclear": "keep",
+  "start": "",
+  "decide_on": "",
+  "stop_rule": "",
+  "undo_how": "Turn the wheel off by remote config. Players keep every coin already won. Holdout players get the wheel when the 14 days end.",
+  "guardrails": "Coin-pack revenue per player; total revenue per player; coins held per player (median and top 10%); share of players who stop playing in the 7 days after the event; support tickets mentioning the wheel.",
+  "guardrail_line": "",
+  "economy": [
+    {
+      "currency": "coins",
+      "sources": ["Snow Wheel: 3 free spins a day, 200 to 800 coins each (up to 2,400 a day per player)"],
+      "sinks": []
+    }
+  ],
+  "holdout": "10% of eligible players without the wheel for event days 1 to 14, then they get it for the rest of the event.",
+  "tried_before": "",
+  "owner": "",
+  "approved_by": ""
+}
