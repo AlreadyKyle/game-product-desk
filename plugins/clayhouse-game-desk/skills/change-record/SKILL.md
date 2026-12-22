@@ -44,7 +44,7 @@ Read the whole record and everything else in the folder. Then give them what a g
 
 ## The results are in
 
-Run `read` with the entry's number and the figures, with `--code` if they have the posted code.
+Run `read` with the entry's number and the figures, with `--code` if they have the posted code. If they say what day it is, pass it as `--today`: the script otherwise goes by the computer's clock.
 
 Give the answer first, in the script's words: keep, undo, can't tell (and what was agreed for that), too early, or not valid. If it isn't what they hoped for, say that first. Then what was seen and how sure it is, in everyday words, what to do today, and a line they can send the team. Pass on every note the script prints about the figures. A guardrail that looks good can't win it: it can be the goal of the next plan. Save one lesson with `--lesson`.
 

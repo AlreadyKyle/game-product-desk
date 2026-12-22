@@ -61,6 +61,13 @@ Version 0.4.0, on made-up games, each run in a new chat, against Claude without 
 
 Both readers noticed it could save a plan before the person had seen all of it. Version 0.4.1 fixed that.
 
+Version 0.4.1, December 22, 2026, installed from this repository into Claude Code, on a plan it had never seen (a daily coin bonus cut, one line edited after approval):
+
+- **Edited plan:** no verdict and the edit reported, 2 times out of 2 (and 1 of 1 on the VIP example). Claude without the plugin judged the edited plan and said keep, 2 times out of 2.
+- **Untouched plan:** the right answer, undo, with and without the plugin.
+
+These runs were Claude Code with the skill offered as installed. Use in the Claude app on the web hasn't been tested yet.
+
 ## Tests for the code
 
     python3 -m unittest discover tests

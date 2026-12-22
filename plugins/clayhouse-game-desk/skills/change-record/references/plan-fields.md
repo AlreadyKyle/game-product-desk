@@ -44,7 +44,7 @@ record.py read C-003 --actual 18.4                                forecast
 record.py past past.json
 ```
 
-Add `--file path` if the record isn't in the current folder, `--code` to check a posted code, and `--lesson "..."` when reading.
+Add `--today 2027-02-08` when the person says what day it is and the computer's clock differs (the script otherwise uses the clock, and before the decide-on date it says too early), `--file path` if the record isn't in the current folder, `--code` to check a posted code, and `--lesson "..."` when reading.
 
 `past.json` is a list of `{"date", "title", "what_happened", "evidence", "source"}`.
 
