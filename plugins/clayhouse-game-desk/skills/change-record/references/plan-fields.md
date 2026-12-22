@@ -39,14 +39,16 @@ record.py size --rate 19 --per-day 300 --weeks 4                  the smallest c
 record.py approve plan.json
 record.py read C-001 --old 44700 8502 --new 45489 8279            share: players, then how many did it
 record.py read C-001 --old 5000 1.40 9.1 --new 5000 1.52 9.4      average: players, average, spread
-record.py read C-002 --worlds worlds.csv                          columns: group (old or new), value. One row per world
+record.py read C-002 --worlds worlds.csv                          columns: group (old or new), value, optional players. One row per world
 record.py read C-003 --actual 18.4                                forecast
 record.py past past.json
 ```
 
 Add `--today 2027-02-08` when the person says what day it is and the computer's clock differs (the script otherwise uses the clock, and before the decide-on date it says too early), `--file path` if the record isn't in the current folder, `--code` to check a posted code, and `--lesson "..."` when reading.
 
-`past.json` is a list of `{"date", "title", "what_happened", "evidence", "source"}`.
+`past.json` is a list of `{"date", "title", "what_happened", "evidence", "source"}`. `date` is `2025-03-14`, or `2025-03` if only the month is known. `evidence` is `measured`, `reported`, `undone` or `none`. Put any figures in `what_happened`: other keys aren't kept. One change is one entry, even when a patch note and a test sheet both mention it: give both sources.
+
+`words.json` for `words --add` is a list of `{"page", "says", "why"}`: `page` is the file's path inside the `--pages` folder, `says` is the wrong line copied exactly as players see it, `why` is what changed. Quote one wrong fact per line, so fixing one doesn't tick off another. To start a list for a change that is already live with no plan, record it with `past` first, evidence `none`.
 
 ## How a verdict is reached
 
@@ -55,5 +57,6 @@ The script works out the difference and the range it most likely sits in (95%).
 - `no worse than X`: keep if harm bigger than X is ruled out. Undo if it is worse by X or more. Otherwise can't tell.
 - A forecast is turned into plain decision lines when the plan is approved: keep above this, undo below that. Read them back to the person.
 - A group under 80% of its planned size gets a note, not a different verdict.
-- Not valid if the groups are far from the planned split. Too early before the decide-on date.
-- Worlds are compared world by world, so ten worlds count as ten, however many players they hold.
+- Not valid if the groups are far from the planned split. Too early before the decide-on date. A plan is read once: after a verdict or not valid, a second look needs a new plan.
+- Refused without saving: fewer than 5 players doing it (or not doing it) in a group, figures that look like percentages instead of counts, and a plan whose yes is dated after its start.
+- Worlds are compared world by world, so ten worlds count as ten, however many players they hold. Worlds with no players (a `players` column of 0) or no value are left out and named.
