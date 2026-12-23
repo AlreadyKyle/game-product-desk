@@ -1,15 +1,28 @@
 {
   "name": "change-check",
   "displayName": "Change Check",
-  "version": "0.1.0",
-  "description": "Check a live game change before players see it: suggested changes from your daily numbers, marks from five specialist agents, a Ship, Test or Drop call with dates and a test plan, a locked record, and a verdict on the read date from the real numbers.",
+  "version": "0.2.0",
+  "description": "Check a live game change before players see it: suggested changes from your daily numbers with a goal and target result, marks from five specialist agents, a Ship, Test or Drop call with dates and a test plan, a locked record, a verdict on the read date from the real numbers, and a history of what was tried on each line.",
   "author": {
     "name": "Clayhouse",
     "url": "https://clayhouse.studio"
   },
-  "license": "MIT",
-  "keywords": ["live ops", "games", "game economy", "VIP players", "experiments", "product management"],
-  "homepage": "https://github.com/AlreadyKyle/game-product-desk",
+  "homepage": "https://clayhouse.studio/forbigviking/plugin/",
   "repository": "https://github.com/AlreadyKyle/game-product-desk",
-  "privacyPolicyUrl": "https://github.com/AlreadyKyle/game-product-desk/blob/main/PRIVACY.md"
+  "license": "MIT",
+  "keywords": [
+    "live ops",
+    "game economy",
+    "A/B test",
+    "change review",
+    "Claude Code",
+    "games",
+    "VIP players",
+    "experiments",
+    "product management"
+  ],
+  "privacyPolicyUrl": "https://github.com/AlreadyKyle/game-product-desk/blob/main/PRIVACY.md",
+  "network": {
+    "hosts": []
+  }
 }

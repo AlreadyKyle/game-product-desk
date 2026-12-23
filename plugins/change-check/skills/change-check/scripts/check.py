@@ -4,13 +4,15 @@
 Python 3.9+, standard library only. Same rules and maths as the Change Check web tool
 (clayhouse.studio/forbigviking/change-check/). Every number the agents may quote comes from here.
 
-  check.py lines   --data DIR [--as-of DAY] [--find WORDS]   what the data holds, what moved, what swings
+  check.py lines   --data DIR [--as-of DAY] [--find WORDS] [--focus AREA]   what the data holds, what moved, what swings
+  check.py target  --data DIR --find WORDS --pct N [--scope N] [--goal TEXT]  a suggested change's target result
   check.py size    --data DIR --sheet FILE                   effect, smallest change a test can see, keep bar
   check.py when    --data DIR --from DAY [--notice N]        first clear Tuesday to Thursday, N days or more after DAY
   check.py decide  --data DIR --sheet FILE [--marks FILE]    Ship, Test or Drop and the seven lines' numbers
   check.py approve --data DIR --sheet FILE --by NAME [--record FILE] [--marks FILE]
   check.py read    ID --data DIR [--record FILE]             Keep, Undo, Run longer or Can't tell
   check.py verify  ID [--record FILE]                        does the record still match its check code
+  check.py history --data DIR [--line WORDS] [--record FILE] past checks, newest first, with the last read verdict
 
 Data folder: economy.csv (date,entry,kind,value,unit), optional groups.csv (date,group,metric,value)
 and calendar.csv (date,end,what,kind). Daily totals only, never player rows.
@@ -309,9 +311,34 @@ def plan_steps(sheet, marks=None):
     return out, True
 
 
+# A claim that a line will move with no number behind it ("minerals will fall"). Such a mark is dropped, as in the web tool.
+BARE_MOVE = re.compile(r"\b(will|would|could|may|might|should|to)\s+(fall|drop|rise|climb|go up|go down|crash|spike|jump|shrink|grow|increase|decrease)\b", re.I)
+
+
+def bare_move(m):
+    """True for a mark whose claim says a line will rise or fall with no number in it, and that asks for no data file."""
+    claim = str(m.get("claim") or "")
+    asks = ".csv" in " ".join(str(m.get(k) or "") for k in ("claim", "numbers", "edit"))   # a request for studio data stays
+    return bool(BARE_MOVE.search(claim)) and not re.search(r"\d", claim) and not asks
+
+
+def small(x):
+    return f"{x:,.1f}" if abs(x) >= 1 else f"{x:.2g}"
+
+
+def expect_words(eff, data):
+    """The change's own line, which way and about how much from step 1, in the web tool's words. A flow is per day; a price or level is not."""
+    if not eff or eff.get("first") is None:
+        return None
+    per = " a day" if data.kind.get(eff["entry"]) in ("source", "sink") else ""
+    return f"{eff['entry']}: expect {eff['direction']} about {small(eff['first'])} {eff['unit']}{per} from step 1".replace("  ", " ")
+
+
 def decide(data, sheet, marks=None):
     today = day(sheet["today"])
     marks = marks or []
+    dropped = [m for m in marks if bare_move(m)]
+    marks = [m for m in marks if not bare_move(m)]
     kind, refund = sheet["kind"], sheet.get("refund") is True
     steps, split = plan_steps(sheet, marks)
     eff, sz = sizing(data, dict(sheet, steps=steps))
@@ -408,6 +435,7 @@ def decide(data, sheet, marks=None):
     schedule = [{"step": i + 1, "pct": x, "from": iso(launch + dt.timedelta(days=i * length))} for i, x in enumerate(steps)] if launch else []
     return {
         "do": do, "why": why, "entry": eff["entry"] if eff else None, "unit": unit, "direction": way,
+        "expect": expect_words(eff, data),
         "first_step_per_day": rnd(first, 1), "first_step_per_month": rnd(first * 30, 0) if first is not None else None, "base_per_day": rnd(eff["base28"], 1) if eff else None, "steps": steps, "steps_schedule": schedule,
         "test": ({"type": "time", "label": "Staged launch, before vs after, no control group" if len(steps) > 1 else "One step, before vs after, no control group",
                   "length": length, "min_effect": rnd(sz["min_effect"], 1), "keep_bar": rnd(keep_bar, 1) if keep_bar is not None else None,
@@ -419,6 +447,7 @@ def decide(data, sheet, marks=None):
         "tell": tell, "flags": flags, "watch": stops, "read": {"date": iso(read_date) if read_date else None, "day": length, "crosses": crosses},
         "keep_bar": rnd(keep_bar, 1) if keep_bar is not None else None, "outcomes": outcomes,
         "open_blocks": [{"rule": m.get("rule"), "claim": m.get("claim")} for m in open_blocks],
+        "dropped_marks": [{"agent": m.get("agent"), "rule": m.get("rule"), "claim": m.get("claim"), "reason": "says a line will move with no number"} for m in dropped],
         "overruled": [{"rule": m.get("rule"), "claim": m.get("claim"), "why": str(m.get("why"))[:200]} for m in overruled],
         "before": [iso(launch - dt.timedelta(days=length)), iso(launch - dt.timedelta(days=1))] if launch else None,
         "after": [iso(launch), iso(read_date - dt.timedelta(days=1))] if launch else None,
@@ -614,7 +643,71 @@ def read(data, rid, record, days=None):
     return res
 
 
-def lines(data, as_of=None, find=None):
+def best_match(find, names):
+    """The names (entry -> also_called) that match the most words in find, small words left out. The same for lines --find and history --line."""
+    words = [w.lower() for w in re.findall(r"\w+", find or "") if len(w) > 1 and w.lower() not in STOP]
+    score = {n: sum(w.rstrip("s") in (n + " " + (a or "")).lower() for w in words) for n, a in names.items()}
+    best = max(score.values(), default=0)
+    return [n for n in names if best and score[n] == best]
+
+
+def last_read(data, rid, record):
+    """The read a person would have by now: day 1 of the ladder, then each longer read only while the one before said Run longer."""
+    r = read(data, rid, record)
+    while r.get("outcome") == "Run longer" and r.get("next_read"):
+        nxt = read(data, rid, record, r["next_read"]["days"])
+        if nxt.get("outcome") not in ("Keep", "Undo", "Run longer", "Can't tell"):
+            break   # not yet, or stopped: the last verdict stands
+        r = nxt
+    return r
+
+
+def history(data, record, line=None):
+    """Every check in the record, newest first: code, title, call, dates, the last read verdict and whether it still verifies."""
+    recs = records(record)
+    text = open(record, encoding="utf-8").read() if os.path.exists(record) else ""
+    titles = dict(re.findall(r"^## (C-\d{3}) \u00b7 ([^\n]*)$", text, re.M))
+    out = {"record_file": record, "data_through": iso(data.last) if data.last else None, "line": line}
+    if line:
+        names = {e: data.aliases.get(e, "") for e in data.series}
+        for r in recs.values():
+            e = (r["locked"] or {}).get("entry")
+            if e and e not in names:
+                names[e] = ""   # a line this data folder no longer holds is still matched by its name
+        out["matched_lines"] = [line] if line in names else best_match(line, names)   # decide passes the full line name
+    out["checks"] = []
+    for rid in sorted(recs, key=lambda x: int(x[2:]), reverse=True):
+        L = recs[rid]["locked"] or {}
+        if line and L.get("entry") not in out["matched_lines"]:
+            continue
+        if data.as_of and (day(L.get("approved_on")) or data.as_of) > data.as_of:
+            continue   # no peeking: a check approved after --as-of was not on record yet
+        ok, changed = verify(rid, record)
+        c = {"code": rid, "title": L.get("what") or titles.get(rid, ""), "line": L.get("entry"), "call": L.get("do"),
+             "launch": L.get("launch"), "read_date": L.get("read_date"), "approved_by": L.get("approved_by"), "approved_on": L.get("approved_on"),
+             "verifies": ok, "changed": changed, "verdict": None, "verdict_day": None}
+        r = last_read(data, rid, record) if ok and L.get("do") != "Drop" else None
+        if not ok:
+            c["read_status"] = "Edited after approval: no verdict."
+        elif L.get("do") == "Drop":
+            c["read_status"], c["launch"], c["read_date"] = "Dropped: never shipped, never read.", None, None
+        elif r["outcome"] in ("Keep", "Undo", "Run longer", "Can't tell"):
+            c["verdict"], c["verdict_day"], c["read_status"] = r["outcome"], r["day"], f"Read at day {r['day']}: {r['outcome']}."
+            c["change_per_day"], c["unit"] = r.get("change_per_day"), r.get("unit")
+        else:
+            c["read_status"] = r["outcome"] + ": " + r["why"]
+        when = (day(c["approved_on"]) if c["call"] == "Drop" else day(c["launch"])) or day(c["approved_on"])   # a Drop never launched: the day it was weighed
+        stamp = f"{when.strftime('%b')} {when.day}" if when else "no date"
+        c["short"] = f"{rid}, {stamp}: " + (c["verdict"] or ("edited, no verdict" if not ok else "Drop" if c["call"] == "Drop" else f"{c['call']}, not read yet"))
+        out["checks"].append(c)
+    if not out["checks"]:
+        out["say"] = (f"Nothing tried before on {' or '.join(out['matched_lines'])}." if line and out.get("matched_lines")
+                      else f"No line in the data matches '{line}', and no check names it." if line
+                      else f"No checks on record yet. {record} is written when someone approves a change with /change-check:decide.")
+    return out
+
+
+def lines(data, as_of=None, find=None, focus=None):
     through = day(as_of) if as_of else data.last
     rows = []
     for e in sorted(data.series):
@@ -626,26 +719,100 @@ def lines(data, as_of=None, find=None):
         rows.append({"entry": e, "also_called": data.aliases.get(e, ""), "kind": data.kind[e], "unit": data.unit.get(e, ""), "per_day_28d": rnd(mean(a)),
                      "vs_28d_before_pct": rnd((mean(a) / mean(prev) - 1) * 100) if prev and mean(prev) else None,
                      "vs_last_year_pct": rnd((mean(a) / mean(ly) - 1) * 100) if ly and mean(ly) else None,
-                     "weekly_swing_pct": weekly_swing(data, e, through)})
+                     "weekly_swing_pct": weekly_swing(data, e, through), "readable_pct_28d": readable_pct(data, e, through)})
     src = sum(r["per_day_28d"] for r in rows if r["kind"] == "source")
     for r in rows:
         if r["kind"] == "source" and src:
             r["share_of_sources_pct"] = rnd(r["per_day_28d"] / src * 100)
     moved = sorted([r for r in rows if r["vs_28d_before_pct"] is not None], key=lambda r: -abs(r["vs_28d_before_pct"]))[:3]
     if find:
-        words = [w.lower() for w in re.findall(r"\w+", find) if len(w) > 1 and w.lower() not in STOP]
-        score = lambda r: sum(w.rstrip("s") in (r["entry"] + " " + r["also_called"]).lower() for w in words)
-        best = max((score(r) for r in rows), default=0)
-        rows = [r for r in rows if best and score(r) == best]
-    return {"through": iso(through), "entries": rows, "moved_most": [r["entry"] for r in moved],
-            "no_match": bool(find) and not rows,
-            "calendar_next_90_days": [{"date": iso(c["start"]), "what": c["what"]} for c in sorted(data.calendar, key=lambda c: c["start"]) if through <= c["start"] <= through + dt.timedelta(days=90)]}
+        keep = set(best_match(find, {r["entry"]: r["also_called"] for r in rows}))
+        rows = [r for r in rows if r["entry"] in keep]
+    out = {"through": iso(through), "entries": rows, "moved_most": [r["entry"] for r in moved],
+           "no_match": bool(find) and not rows,
+           "calendar_next_90_days": [{"date": iso(c["start"]), "what": c["what"]} for c in sorted(data.calendar, key=lambda c: c["start"]) if through <= c["start"] <= through + dt.timedelta(days=90)]}
+    if focus:
+        out["focus"] = focus_rows(data, out, focus, through)
+    return out
+
+
+FOCUS = {
+    "economy": "coins in and out: the payout and fee lines",
+    "vip": "VIP players: the premium price and the VIP lines in groups.csv",
+    "players": "player groups: the groups in groups.csv",
+    "ops": "timing: the calendar ahead and the lines that moved most",
+    "test": "lines a 28-day before and after read can see a small change on",
+}
+GOAL_MAX = 60
+
+
+def readable_pct(data, e, through):
+    """The smallest move, as a percent of the line, that a 28-day before and after read can see."""
+    a = data.recent(e, 28, through)
+    m = mde(spread(data.recent(e, WINDOW, through)), 28)
+    return rnd(m / abs(mean(a)) * 100, 1) if a and m and mean(a) else None
+
+
+def focus_rows(data, out, focus, through):
+    """Keep only the lines and groups one area can suggest changes on, so pick suggests more in that area alone."""
+    rows = out["entries"]
+    groups = sorted({g for (g, _m) in data.groups}, key=lambda g: (g.upper() != "VIP", g))
+    res = {"area": focus, "covers": FOCUS[focus]}
+    if focus == "economy":
+        keep = [r for r in rows if r["kind"] in ("source", "sink")]
+        keep.sort(key=lambda r: -(r.get("share_of_sources_pct") or 0))
+    elif focus == "vip":
+        keep = [r for r in rows if r["kind"] == "price" or re.search(r"premium|vip|plex", r["entry"] + " " + r["also_called"], re.I)]
+        res["groups"] = [{"group": g, "metric": m} for (g, m) in sorted(data.groups) if g.upper() == "VIP"]
+    elif focus == "players":
+        keep = []
+        res["groups"] = [{"group": g, "metric": m} for (g, m) in sorted(data.groups, key=lambda x: (x[0].upper() != "VIP", x))]
+    elif focus == "ops":
+        keep = [r for r in rows if r["entry"] in out["moved_most"]]
+        res["calendar_next_90_days"] = out["calendar_next_90_days"]
+    else:
+        keep = sorted([r for r in rows if r.get("readable_pct_28d") is not None], key=lambda r: r["readable_pct_28d"])[:5]
+    out["entries"] = keep
+    if focus in ("vip", "players") and not res.get("groups"):
+        res["say"] = ("No VIP lines in groups.csv, so VIP ideas can use only the premium price." if focus == "vip" and keep else
+                      "No groups.csv in the data, so no change here can be tied to a player group's number. Add groups.csv (date,group,metric,value) to use this area.")
+    if not keep and not res.get("groups") and not res.get("calendar_next_90_days"):
+        res.setdefault("say", f"No line in the data fits {focus}.")
+    return res
+
+
+def target(data, find, pct, scope=100, goal=None):
+    """A suggested change's target result: its line, which way, about how much a day from step 1, and the read window, from the data."""
+    if goal is not None and len(goal.strip()) > GOAL_MAX:
+        die(f"the goal is {len(goal.strip())} characters. Keep it to {GOAL_MAX} or fewer.")
+    names = {e: data.aliases.get(e, "") for e in data.series}
+    hits = [find] if find in names else best_match(find, names)
+    if len(hits) != 1:
+        die(f"no line matches '{find}'." if not hits else f"'{find}' matches {len(hits)} lines: {'; '.join(hits)}. Use more words.")
+    e, through = hits[0], data.last
+    k = data.kind[e]
+    sheet = {"entry": e, "kind": k if k in SHEET_KINDS else "value", "steps": [pct], "scope_pct": scope, "today": iso(through)}
+    steps, split = plan_steps(sheet)
+    eff, sz = sizing(data, dict(sheet, steps=steps))
+    if not eff:
+        die(f"no daily numbers for {e} in the 28 days to {iso(through)}.")
+    first, unit, way = eff["first"], eff["unit"], eff["direction"]
+    per = " a day" if k in ("source", "sink") else ""
+    window = sz["length"] if sz else 28
+    keep_bar = sz["keep_bar"] if sz and sz["can_see_12wk"] else None
+    words = f"{e}: {way} about {small(first)} {unit}{per} from step 1, read {window} days after launch".replace("  ", " ")
+    words += (f", keep if {way} {small(keep_bar)} {unit}{per} or more" if keep_bar is not None
+              else ", too small to see in 12 weeks of this data, so the guardrails decide").replace("  ", " ")
+    return {"goal": goal.strip() if goal else None, "line": e, "unit": unit, "direction": way, "steps": steps, "split_e5": split,
+            "step1": rnd(first, 2 if abs(first) < 1 else 1), "base": rnd(eff["base28"], 1), "per_day": bool(per),
+            "window_days": window, "keep_bar": rnd(keep_bar, 1) if keep_bar is not None else None,
+            "data_through": iso(through), "target": words}
 
 
 def main(argv=None):
     p = argparse.ArgumentParser(prog="check.py", description="Change Check numbers")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("lines", "size", "when", "decide", "approve", "read", "verify"):
+    for name in ("lines", "size", "when", "decide", "approve", "read", "verify", "history", "target"):
         s = sub.add_parser(name)
         if name in ("read", "verify"):
             s.add_argument("id")
@@ -653,6 +820,11 @@ def main(argv=None):
             s.add_argument("--data", required=True)
         s.add_argument("--as-of")
         s.add_argument("--find")
+        s.add_argument("--line", help="history: only checks on the line these words find, as lines --find does")
+        s.add_argument("--focus", choices=sorted(FOCUS), help="lines: only the lines and groups one area (economy, vip, players, ops, test) can suggest changes on")
+        s.add_argument("--pct", type=float, help="target: percent per step, minus for a cut")
+        s.add_argument("--scope", type=float, default=100, help="target: share of the line the change touches")
+        s.add_argument("--goal", help="target: what the change is for, 60 characters at most")
         s.add_argument("--sheet")
         s.add_argument("--marks")
         s.add_argument("--by")
@@ -670,7 +842,13 @@ def main(argv=None):
     as_of = a.as_of or (sheet["today"] if sheet else None)
     data = Data(a.data, as_of)
     if a.cmd == "lines":
-        out = lines(data, as_of, a.find)
+        out = lines(data, as_of, a.find, a.focus)
+    elif a.cmd == "target":
+        if not a.find or not a.pct:
+            die("target needs --find WORDS and --pct N, a percent per step that is not 0 (minus for a cut).")
+        out = target(data, a.find, int(a.pct) if a.pct.is_integer() else a.pct, a.scope, a.goal)
+    elif a.cmd == "history":
+        out = history(data, a.record, a.line)
     elif a.cmd == "when":
         start = day(a.start) or die("--from needs a date")
         d, skipped = first_clear(start + dt.timedelta(days=a.notice), data.calendar)

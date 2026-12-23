@@ -1,5 +1,5 @@
 """Change Check's numbers script. Run: python3 -m unittest discover tests"""
-import json, os, subprocess, sys, tempfile, unittest
+import json, os, re, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.join(HERE, "../plugins/change-check/skills/change-check")
 S = os.path.join(SKILL, "scripts/check.py")
@@ -73,6 +73,135 @@ class T(unittest.TestCase):
         self.assertTrue({"E5", "E1", "F2", "V6"} <= rules)
         self.assertNotIn("M2", rules)                                # the patch it ships in is the change itself
         self.assertEqual(o["do"], "Ship"); self.assertIsNone(o["keep_bar"])   # 28.4 a day: just under what 12 weeks can see
+
+    def test_decide_names_the_line_its_way_and_size(self):
+        # the web tool's Watch line: "<line>: expect down about <n> <unit> from step 1"
+        o = self.decide()
+        self.assertEqual(o["direction"], "down")
+        self.assertEqual(o["expect"], "Pirate base payouts (pirate FOBs): expect down about 28.4 bn ISK a day from step 1")
+        up = self.decide(BOUNTY, what="Raise market listing fees 10%", entry="broker fees", kind="sink", steps=[10])
+        self.assertRegex(up["expect"], r"^Market listing fees taken \(broker fees\): expect up about [\d.,]+ bn ISK a day from step 1$")
+        price = self.decide(BOUNTY, kind="real_money_price", entry="PLEX", steps=[5])["expect"]
+        self.assertRegex(price, r"^Premium currency price \(PLEX\): expect up about 0\.\d+ M ISK from step 1$")   # a price is a level, not per day
+        self.assertIsNone(self.decide(BOUNTY, steps=[])["expect"])
+
+    def test_a_mark_with_a_move_and_no_number_is_dropped(self):
+        marks = os.path.join(self.d, "marks.json")
+        bare = {"agent": "economy", "severity": "block", "rule": "E2", "claim": "Mineral prices will fall after this cut", "numbers": "", "answer": "reject"}
+        with open(marks, "w") as f:
+            json.dump([bare], f)
+        o = self.run_("decide", "--data", EVE, "--sheet", self.sheet(), "--marks", marks)[1]
+        self.assertEqual(o["do"], "Ship"); self.assertEqual(o["open_blocks"], [])          # a guess does not block
+        self.assertEqual([m["claim"] for m in o["dropped_marks"]], ["Mineral prices will fall after this cut"])
+        sized = dict(bare, claim="Pirate base payouts would fall about 28.4 bn ISK a day, too small to see in 12 weeks")
+        asks = dict(bare, rule="V5", claim="Top spenders could drop off after this", edit="Add a VIP spend line to groups.csv")
+        with open(marks, "w") as f:
+            json.dump([sized, asks], f)
+        o = self.run_("decide", "--data", EVE, "--sheet", self.sheet(), "--marks", marks)[1]
+        self.assertEqual(o["dropped_marks"], []); self.assertEqual(o["do"], "Drop")      # with a number, or asking for data, it stays
+        self.assertEqual(len(o["open_blocks"]), 2)
+
+    def test_agents_need_a_number_for_any_move(self):
+        root = os.path.join(HERE, "../plugins/change-check")
+        for f in sorted(os.listdir(os.path.join(root, "agents"))):
+            self.assertIn("Never say a line will rise or fall unless you name the line", open(os.path.join(root, "agents", f)).read(), f)
+        td = open(os.path.join(root, "agents/test-design.md")).read()
+        self.assertIn("never the main measure", td)
+        dec = open(os.path.join(root, "commands/decide.md")).read()
+        self.assertIn("**Watch**: first the change's own line, as `expect` words it", dec)
+        self.assertIn("its measure first (`expect`", dec)
+        self.assertIn("`dropped_marks`", dec)
+
+    def target(self, *extra, ok=True):
+        return self.run_("target", "--data", EVE, "--as-of", "2026-09-21", *extra, ok=ok)
+
+    def test_target_names_goal_line_way_size_and_window(self):
+        o = self.target("--find", "Insurgency", "--pct", -20, "--goal", "Slow the ISK flowing in from pirate bases")[1]
+        self.assertEqual(o["goal"], "Slow the ISK flowing in from pirate bases")
+        self.assertEqual((o["line"], o["direction"], o["steps"], o["split_e5"]), ("Pirate base payouts (pirate FOBs)", "down", [-10, -10], True))
+        self.assertEqual((o["step1"], o["per_day"], o["window_days"], o["keep_bar"]), (28.4, True, 28, None))
+        self.assertEqual(o["target"], "Pirate base payouts (pirate FOBs): down about 28.4 bn ISK a day from step 1, read 28 days after launch, "
+                                      "too small to see in 12 weeks of this data, so the guardrails decide")
+        d = self.decide()                                                         # the same numbers decide gives for the same change
+        self.assertEqual((o["step1"], o["window_days"], o["keep_bar"]), (d["first_step_per_day"], d["read"]["day"], d["keep_bar"]))
+        big = self.target("--find", "bounties ratting", "--pct", -10)[1]           # a big line: a 10% cut can be read
+        self.assertIsNotNone(big["keep_bar"]); self.assertIn(f"keep if down {big['keep_bar']:,.1f} bn ISK a day or more", big["target"])
+        self.assertEqual(big["keep_bar"], self.decide(BOUNTY)["keep_bar"])
+        price = self.target("--find", "PLEX", "--pct", 5)[1]
+        self.assertFalse(price["per_day"]); self.assertNotIn("a day", price["target"])   # a price is a level
+
+    def test_target_refuses_a_long_goal_or_an_unclear_line(self):
+        c, _, e = self.target("--find", "Insurgency", "--pct", -10, "--goal", "x" * 61, ok=False)
+        self.assertEqual(c, 2); self.assertIn("Keep it to 60", e)
+        self.assertEqual(self.target("--find", "Insurgency", "--pct", -10, "--goal", "x" * 60)[0], 0)
+        c, _, e = self.target("--find", "payouts", "--pct", -10, ok=False)
+        self.assertEqual(c, 2); self.assertIn("matches", e)
+        c, _, e = self.target("--find", "Ansiblex jump bridges", "--pct", -10, ok=False)
+        self.assertEqual(c, 2); self.assertIn("no line matches", e)
+
+    def test_lines_focus_keeps_one_area(self):
+        def f(area):
+            return self.run_("lines", "--data", EVE, "--as-of", "2026-09-21", "--focus", area)[1]
+        eco = f("economy")
+        self.assertTrue(eco["entries"]); self.assertEqual({r["kind"] for r in eco["entries"]}, {"source", "sink"})
+        self.assertEqual(eco["entries"][0]["entry"], "Monster bounties paid (bounty prizes)")      # biggest share of sources first
+        vip = f("vip")
+        self.assertEqual([r["entry"] for r in vip["entries"]], ["Premium currency price (PLEX)"]); self.assertIn("No VIP lines", vip["focus"]["say"])
+        players = f("players")
+        self.assertEqual(players["entries"], []); self.assertIn("No groups.csv", players["focus"]["say"])
+        ops = f("ops")
+        self.assertEqual({r["entry"] for r in ops["entries"]}, set(ops["moved_most"]))
+        self.assertEqual(ops["focus"]["calendar_next_90_days"][0]["date"], "2026-09-22")
+        test = [r["readable_pct_28d"] for r in f("test")["entries"]]
+        self.assertTrue(0 < len(test) <= 5); self.assertEqual(test, sorted(test))
+        self.assertEqual(self.run_("lines", "--data", EVE, "--focus", "general", ok=False)[0], 2)
+
+    def test_focus_reads_groups_csv(self):
+        import shutil
+        shutil.copytree(EVE, os.path.join(self.d, "data"))
+        with open(os.path.join(self.d, "data", "groups.csv"), "w") as f:
+            f.write("date,group,metric,value\n2026-09-01,New players,active,100\n2026-09-01,VIP,spend,50\n")
+        o = self.run_("lines", "--data", os.path.join(self.d, "data"), "--focus", "players")[1]["focus"]
+        self.assertEqual([g["group"] for g in o["groups"]], ["VIP", "New players"]); self.assertNotIn("say", o)   # VIP first
+        v = self.run_("lines", "--data", os.path.join(self.d, "data"), "--focus", "vip")[1]["focus"]
+        self.assertEqual(v["groups"], [{"group": "VIP", "metric": "spend"}])
+
+    def test_pick_shows_goal_target_and_focus(self):
+        root = os.path.join(HERE, "../plugins/change-check")
+        pick = open(os.path.join(root, "commands/pick.md")).read()
+        for words in ("check.py\" target", "**Goal**", "60 characters at most", "**Target**", "--focus", "economy, vip, players, ops, test"):
+            self.assertIn(words.replace("economy, vip, players, ops, test", "economy|vip|players|ops|test"), pick)
+        self.assertIn("never a general list again", pick)
+        skill = open(os.path.join(root, "skills/change-check/SKILL.md")).read()
+        self.assertIn("check.py target", skill); self.assertIn("lines --focus", skill)
+
+    def test_no_credits_or_limits_sections(self):
+        # Kyle, 2026-12-23: no "made by" or credits section, and no limits list. Facts go in the how-to text.
+        repo = os.path.join(HERE, "..")
+        docs = []
+        for top, dirs, files in os.walk(repo):
+            dirs[:] = [d for d in dirs if not d.startswith(".") or d == ".claude-plugin"]
+            docs += [os.path.join(top, f) for f in files if f.endswith(".md")]
+        self.assertTrue(any(p.endswith("change-check/README.md") for p in docs))
+        bad = re.compile(r"^#+\s*(made by|credits?|limits?|limitations|what it can'?t do|known limits)\b", re.I | re.M)
+        for p in docs:
+            self.assertIsNone(bad.search(open(p, encoding="utf-8").read()), p)
+        cc = [p for p in docs if "/change-check/" in p.replace(os.sep, "/")] + [os.path.join(repo, "README.md")]
+        for p in cc:
+            t = open(p, encoding="utf-8").read()
+            self.assertNotRegex(t, r"(?i)made by|wrote the code|set the tests|credits:", p)
+
+    def test_listing_fields(self):
+        root = os.path.join(HERE, "..")
+        pj = json.load(open(os.path.join(root, "plugins/change-check/.claude-plugin/plugin.json")))
+        mk = [e for e in json.load(open(os.path.join(root, ".claude-plugin/marketplace.json")))["plugins"] if e["name"] == "change-check"][0]
+        for j in (pj, mk):
+            for k in ("live ops", "game economy", "A/B test", "change review", "Claude Code"):
+                self.assertIn(k, j["keywords"])
+            self.assertEqual(j["homepage"], "https://clayhouse.studio/forbigviking/plugin/")
+            self.assertEqual(j["repository"], "https://github.com/AlreadyKyle/game-product-desk")
+            self.assertEqual(j["license"], "MIT"); self.assertEqual(j["version"], "0.2.0")
+            self.assertIn("goal and target", j["description"])
 
     def test_recipe(self):
         self.assertEqual(self.decide(BOUNTY, kind="bought_item", refund=False)["do"], "Drop")
@@ -150,6 +279,69 @@ class T(unittest.TestCase):
     def test_bad_data_says_what_to_fix(self):
         c, _, e = self.run_("lines", "--data", self.d, ok=False)
         self.assertEqual(c, 2); self.assertIn("economy.csv", e)
+
+    def history(self, *extra):
+        return self.run_("history", "--data", EVE, "--record", self.rec, *extra)[1]
+
+    def three_records(self):
+        """C-001 the Insurgency cut (Keep), C-002 a bounty cut (Test), C-003 a Drop weighed on Oct 5. C-002 is then edited by hand."""
+        self.approve()
+        self.approve(BOUNTY, launch="2026-09-22", launch_fixed=True)
+        self.approve(BOUNTY, what="Make old skill books worth less", entry="skill", kind="bought_item", refund=False, today="2026-10-05")
+        t = open(self.rec, encoding="utf-8").read()
+        i, j = t.index("## C-002"), t.index("## C-003")
+        with open(self.rec, "w", encoding="utf-8") as f:
+            f.write(t[:i] + t[i:j].replace('"steps": [\n  -10\n ]', '"steps": [\n  -5\n ]') + t[j:])
+
+    def test_history_newest_first_with_verdicts(self):
+        self.three_records()
+        h = self.history()["checks"]
+        self.assertEqual([c["code"] for c in h], ["C-003", "C-002", "C-001"])
+        self.assertEqual([c["call"] for c in h], ["Drop", "Test", "Ship"])
+        self.assertEqual([c["verifies"] for c in h], [True, False, True])
+        self.assertEqual(h[1]["changed"], ["steps"]); self.assertIsNone(h[1]["verdict"])     # edited: no verdict
+        self.assertEqual(h[1]["short"], "C-002, Sep 22: edited, no verdict")
+        self.assertEqual((h[2]["verdict"], h[2]["verdict_day"]), ("Keep", 28))
+        self.assertEqual(h[2]["short"], "C-001, Sep 22: Keep")
+        self.assertEqual(h[2]["title"], C4["what"]); self.assertEqual((h[2]["launch"], h[2]["read_date"]), ("2026-09-22", "2026-10-20"))
+        self.assertEqual(h[0]["short"], "C-003, Oct 5: Drop"); self.assertIsNone(h[0]["verdict"])   # a Drop is never read
+        self.assertEqual((h[0]["launch"], h[0]["read_date"]), (None, None))                         # and never launched
+
+    def test_history_line_filter_uses_the_aliases(self):
+        self.three_records()
+        h = self.history("--line", "Insurgency payouts")                          # entries.csv: Insurgencies is the pirate base line
+        self.assertEqual(h["matched_lines"], ["Pirate base payouts (pirate FOBs)"])
+        self.assertEqual([c["code"] for c in h["checks"]], ["C-001"])
+        self.assertEqual([c["code"] for c in self.history("--line", "ratting")["checks"]], ["C-002"])
+        full = self.history("--line", "Pirate base payouts (pirate FOBs)")                 # decide passes the full name
+        self.assertEqual((full["matched_lines"], [c["code"] for c in full["checks"]]), (["Pirate base payouts (pirate FOBs)"], ["C-001"]))
+        none = self.history("--line", "PLEX")
+        self.assertEqual(none["checks"], []); self.assertEqual(none["say"], "Nothing tried before on Premium currency price (PLEX).")
+
+    def test_history_no_peeking(self):
+        self.three_records()
+        h = self.history("--as-of", "2026-10-01")["checks"]
+        self.assertEqual([c["code"] for c in h], ["C-002", "C-001"])            # C-003 was approved on Oct 5
+        self.assertEqual(h[1]["short"], "C-001, Sep 22: Ship, not read yet"); self.assertIsNone(h[1]["verdict"])
+
+    def test_history_run_longer_follows_the_ladder(self):
+        self.approve(BOUNTY, launch="2026-09-22", launch_fixed=True)
+        c = self.history()["checks"][0]
+        self.assertGreater(c["verdict_day"], 28)                                 # day 28 said Run longer, so the longer reads count
+        self.assertEqual(c["verdict"], self.read("--days", c["verdict_day"])["outcome"])
+
+    def test_empty_history_says_so(self):
+        h = self.history()
+        self.assertEqual(h["checks"], [])
+        self.assertEqual(h["say"], f"No checks on record yet. {self.rec} is written when someone approves a change with /change-check:decide.")
+        self.assertIn("No line in the data matches", self.history("--line", "Ansiblex jump bridges")["say"])
+
+    def test_history_commands(self):
+        root = os.path.join(HERE, "../plugins/change-check")
+        self.assertIn("check.py\" history", open(os.path.join(root, "commands/history.md")).read())
+        self.assertIn("Tried before", open(os.path.join(root, "commands/pick.md")).read())
+        self.assertIn("Like C-002, Sep 22: Keep", open(os.path.join(root, "commands/decide.md")).read())
+        self.assertEqual(json.load(open(os.path.join(root, ".claude-plugin/plugin.json")))["version"], "0.2.0")
 
     def test_guard_hook(self):
         hook = os.path.join(HERE, "../plugins/change-check/hooks/guard_record.py")

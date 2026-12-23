@@ -31,7 +31,7 @@ It tells you what the rules allow. It can't tell you how many players a platform
 
 ## 3. Change Check: check a live economy change before players see it
 
-A second plugin in the same marketplace. It suggests changes from your game's daily numbers, has five reviewers (Economy, VIP players, Player groups, Test design, Live ops) mark the change against a playbook of live-game rules, gives Ship, Test or Drop with the launch day, VIP hosts briefed first, guardrails and a player post, locks the approved plan with a check code, and reads the result on its date: Keep, Undo, Run longer or Can't tell. Every number comes from one script. It ships with an EVE Online sample (CCP's public economic report, fan-made). See [plugins/change-check](plugins/change-check/README.md).
+A second plugin in the same marketplace. It suggests changes from your game's daily numbers, each with its goal and a target result from the numbers, more in one area if you pick a focus (economy, VIP, player groups, live ops or testing), has five reviewers (Economy, VIP players, Player groups, Test design, Live ops) mark the change against a playbook of live-game rules, gives Ship, Test or Drop with the launch day, VIP hosts briefed first, guardrails and a player post, locks the approved plan with a check code, and reads the result on its date: Keep, Undo, Run longer or Can't tell. A history lists every past check with its verdict, by line, so a new change shows what was tried before. Every number comes from one script. It ships with an EVE Online sample (CCP's public economic report, fan-made). See [plugins/change-check](plugins/change-check/README.md).
 
     claude plugin install change-check@clayhouse
 
@@ -99,4 +99,4 @@ So the plugin catches edits from the file alone. When a team keeps and shares fu
 
     python3 -m unittest discover tests
 
-MIT licence. Made by [Clayhouse](https://clayhouse.studio). Not affiliated with, or endorsed by, any platform named here. Their names belong to them.
+MIT licence. Not affiliated with, or endorsed by, any platform named here. Their names belong to them.
