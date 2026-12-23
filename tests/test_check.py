@@ -1,5 +1,5 @@
 """Change Check's numbers script. Run: python3 -m unittest discover tests"""
-import json, os, subprocess, sys, tempfile, unittest
+import json, os, re, subprocess, sys, tempfile, unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.join(HERE, "../plugins/change-check/skills/change-check")
 S = os.path.join(SKILL, "scripts/check.py")
@@ -112,6 +112,97 @@ class T(unittest.TestCase):
         self.assertIn("its measure first (`expect`", dec)
         self.assertIn("`dropped_marks`", dec)
 
+    def target(self, *extra, ok=True):
+        return self.run_("target", "--data", EVE, "--as-of", "2026-09-21", *extra, ok=ok)
+
+    def test_target_names_goal_line_way_size_and_window(self):
+        o = self.target("--find", "Insurgency", "--pct", -20, "--goal", "Slow the ISK flowing in from pirate bases")[1]
+        self.assertEqual(o["goal"], "Slow the ISK flowing in from pirate bases")
+        self.assertEqual((o["line"], o["direction"], o["steps"], o["split_e5"]), ("Pirate base payouts (pirate FOBs)", "down", [-10, -10], True))
+        self.assertEqual((o["step1"], o["per_day"], o["window_days"], o["keep_bar"]), (28.4, True, 28, None))
+        self.assertEqual(o["target"], "Pirate base payouts (pirate FOBs): down about 28.4 bn ISK a day from step 1, read 28 days after launch, "
+                                      "too small to see in 12 weeks of this data, so the guardrails decide")
+        d = self.decide()                                                         # the same numbers decide gives for the same change
+        self.assertEqual((o["step1"], o["window_days"], o["keep_bar"]), (d["first_step_per_day"], d["read"]["day"], d["keep_bar"]))
+        big = self.target("--find", "bounties ratting", "--pct", -10)[1]           # a big line: a 10% cut can be read
+        self.assertIsNotNone(big["keep_bar"]); self.assertIn(f"keep if down {big['keep_bar']:,.1f} bn ISK a day or more", big["target"])
+        self.assertEqual(big["keep_bar"], self.decide(BOUNTY)["keep_bar"])
+        price = self.target("--find", "PLEX", "--pct", 5)[1]
+        self.assertFalse(price["per_day"]); self.assertNotIn("a day", price["target"])   # a price is a level
+
+    def test_target_refuses_a_long_goal_or_an_unclear_line(self):
+        c, _, e = self.target("--find", "Insurgency", "--pct", -10, "--goal", "x" * 61, ok=False)
+        self.assertEqual(c, 2); self.assertIn("Keep it to 60", e)
+        self.assertEqual(self.target("--find", "Insurgency", "--pct", -10, "--goal", "x" * 60)[0], 0)
+        c, _, e = self.target("--find", "payouts", "--pct", -10, ok=False)
+        self.assertEqual(c, 2); self.assertIn("matches", e)
+        c, _, e = self.target("--find", "Ansiblex jump bridges", "--pct", -10, ok=False)
+        self.assertEqual(c, 2); self.assertIn("no line matches", e)
+
+    def test_lines_focus_keeps_one_area(self):
+        def f(area):
+            return self.run_("lines", "--data", EVE, "--as-of", "2026-09-21", "--focus", area)[1]
+        eco = f("economy")
+        self.assertTrue(eco["entries"]); self.assertEqual({r["kind"] for r in eco["entries"]}, {"source", "sink"})
+        self.assertEqual(eco["entries"][0]["entry"], "Monster bounties paid (bounty prizes)")      # biggest share of sources first
+        vip = f("vip")
+        self.assertEqual([r["entry"] for r in vip["entries"]], ["Premium currency price (PLEX)"]); self.assertIn("No VIP lines", vip["focus"]["say"])
+        players = f("players")
+        self.assertEqual(players["entries"], []); self.assertIn("No groups.csv", players["focus"]["say"])
+        ops = f("ops")
+        self.assertEqual({r["entry"] for r in ops["entries"]}, set(ops["moved_most"]))
+        self.assertEqual(ops["focus"]["calendar_next_90_days"][0]["date"], "2026-09-22")
+        test = [r["readable_pct_28d"] for r in f("test")["entries"]]
+        self.assertTrue(0 < len(test) <= 5); self.assertEqual(test, sorted(test))
+        self.assertEqual(self.run_("lines", "--data", EVE, "--focus", "general", ok=False)[0], 2)
+
+    def test_focus_reads_groups_csv(self):
+        import shutil
+        shutil.copytree(EVE, os.path.join(self.d, "data"))
+        with open(os.path.join(self.d, "data", "groups.csv"), "w") as f:
+            f.write("date,group,metric,value\n2026-09-01,New players,active,100\n2026-09-01,VIP,spend,50\n")
+        o = self.run_("lines", "--data", os.path.join(self.d, "data"), "--focus", "players")[1]["focus"]
+        self.assertEqual([g["group"] for g in o["groups"]], ["VIP", "New players"]); self.assertNotIn("say", o)   # VIP first
+        v = self.run_("lines", "--data", os.path.join(self.d, "data"), "--focus", "vip")[1]["focus"]
+        self.assertEqual(v["groups"], [{"group": "VIP", "metric": "spend"}])
+
+    def test_pick_shows_goal_target_and_focus(self):
+        root = os.path.join(HERE, "../plugins/change-check")
+        pick = open(os.path.join(root, "commands/pick.md")).read()
+        for words in ("check.py\" target", "**Goal**", "60 characters at most", "**Target**", "--focus", "economy, vip, players, ops, test"):
+            self.assertIn(words.replace("economy, vip, players, ops, test", "economy|vip|players|ops|test"), pick)
+        self.assertIn("never a general list again", pick)
+        skill = open(os.path.join(root, "skills/change-check/SKILL.md")).read()
+        self.assertIn("check.py target", skill); self.assertIn("lines --focus", skill)
+
+    def test_no_credits_or_limits_sections(self):
+        # Kyle, 2026-12-23: no "made by" or credits section, and no limits list. Facts go in the how-to text.
+        repo = os.path.join(HERE, "..")
+        docs = []
+        for top, dirs, files in os.walk(repo):
+            dirs[:] = [d for d in dirs if not d.startswith(".") or d == ".claude-plugin"]
+            docs += [os.path.join(top, f) for f in files if f.endswith(".md")]
+        self.assertTrue(any(p.endswith("change-check/README.md") for p in docs))
+        bad = re.compile(r"^#+\s*(made by|credits?|limits?|limitations|what it can'?t do|known limits)\b", re.I | re.M)
+        for p in docs:
+            self.assertIsNone(bad.search(open(p, encoding="utf-8").read()), p)
+        cc = [p for p in docs if "/change-check/" in p.replace(os.sep, "/")] + [os.path.join(repo, "README.md")]
+        for p in cc:
+            t = open(p, encoding="utf-8").read()
+            self.assertNotRegex(t, r"(?i)made by|wrote the code|set the tests|credits:", p)
+
+    def test_listing_fields(self):
+        root = os.path.join(HERE, "..")
+        pj = json.load(open(os.path.join(root, "plugins/change-check/.claude-plugin/plugin.json")))
+        mk = [e for e in json.load(open(os.path.join(root, ".claude-plugin/marketplace.json")))["plugins"] if e["name"] == "change-check"][0]
+        for j in (pj, mk):
+            for k in ("live ops", "game economy", "A/B test", "change review", "Claude Code"):
+                self.assertIn(k, j["keywords"])
+            self.assertEqual(j["homepage"], "https://clayhouse.studio/forbigviking/plugin/")
+            self.assertEqual(j["repository"], "https://github.com/AlreadyKyle/game-product-desk")
+            self.assertEqual(j["license"], "MIT"); self.assertEqual(j["version"], "0.2.0")
+            self.assertIn("goal and target", j["description"])
+
     def test_recipe(self):
         self.assertEqual(self.decide(BOUNTY, kind="bought_item", refund=False)["do"], "Drop")
         self.assertEqual(self.decide(BOUNTY, kind="real_money_price", entry="PLEX", steps=[5])["do"], "Test")
@@ -222,6 +313,8 @@ class T(unittest.TestCase):
         self.assertEqual(h["matched_lines"], ["Pirate base payouts (pirate FOBs)"])
         self.assertEqual([c["code"] for c in h["checks"]], ["C-001"])
         self.assertEqual([c["code"] for c in self.history("--line", "ratting")["checks"]], ["C-002"])
+        full = self.history("--line", "Pirate base payouts (pirate FOBs)")                 # decide passes the full name
+        self.assertEqual((full["matched_lines"], [c["code"] for c in full["checks"]]), (["Pirate base payouts (pirate FOBs)"], ["C-001"]))
         none = self.history("--line", "PLEX")
         self.assertEqual(none["checks"], []); self.assertEqual(none["say"], "Nothing tried before on Premium currency price (PLEX).")
 
