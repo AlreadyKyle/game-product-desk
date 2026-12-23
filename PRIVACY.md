@@ -6,4 +6,6 @@ Game Product Desk and Change Check are instructions, Python scripts, a list of p
 - **Claude** handles what you type under your own agreement with Anthropic.
 - **Checking a rule** opens the platform's own public page. Nothing about your game is needed for that.
 
-Questions: https://clayhouse.studio
+Full privacy page: https://clayhouse.studio/forbigviking/plugin/privacy/
+
+Questions: kyle@clayhouse.studio

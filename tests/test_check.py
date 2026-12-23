@@ -204,7 +204,7 @@ class T(unittest.TestCase):
             for k in ("live ops", "game economy", "A/B test", "change review", "Claude Code"):
                 self.assertIn(k, j["keywords"])
             self.assertEqual(j["homepage"], "https://clayhouse.studio/forbigviking/plugin/")
-            self.assertEqual(j["repository"], "https://github.com/AlreadyKyle/game-product-desk")
+            self.assertNotIn("repository", j)                # Kyle, Dec 23: no links to his GitHub in the listing
             self.assertEqual(j["license"], "MIT"); self.assertEqual(j["version"], "0.2.1")
             self.assertIn("before players see it", j["description"])
             self.assertNotRegex(j["description"], r"(?i)agent|five specialist")   # true in claude.ai chat too, where agents don't load
@@ -213,7 +213,7 @@ class T(unittest.TestCase):
         # the directory's listing fields
         self.assertEqual(pj["icon"], "./.claude-plugin/icon.png")
         for k in ("documentationUrl", "supportUrl", "privacyPolicyUrl"):
-            self.assertTrue(pj[k].startswith("https://"), k)
+            self.assertTrue(pj[k].startswith("https://clayhouse.studio/"), k)   # site pages, not GitHub
         self.assertEqual(pj["network"], {"hosts": []})
         icon = os.path.join(plug, ".claude-plugin/icon.png")
         with open(icon, "rb") as f:
