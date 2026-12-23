@@ -9,6 +9,11 @@
       "name": "clayhouse-game-desk",
       "source": "./plugins/clayhouse-game-desk",
       "description": "The plan you approved is the plan you're judged by: agree the goal and how it's counted before a live game change ships, judge the result by it, including changes shipped to everyone, and keep a searchable record of what was tried. Also checks eight platforms' rules for a web game's next home."
+    },
+    {
+      "name": "change-check",
+      "source": "./plugins/change-check",
+      "description": "Check a live game change before players see it: changes suggested from your daily numbers, marks from five reviewers, a Ship, Test or Drop call with dates and a test plan, a locked record, and a verdict on the read date."
     }
   ]
 }
