@@ -309,9 +309,34 @@ def plan_steps(sheet, marks=None):
     return out, True
 
 
+# A claim that a line will move with no number behind it ("minerals will fall"). Such a mark is dropped, as in the web tool.
+BARE_MOVE = re.compile(r"\b(will|would|could|may|might|should|to)\s+(fall|drop|rise|climb|go up|go down|crash|spike|jump|shrink|grow|increase|decrease)\b", re.I)
+
+
+def bare_move(m):
+    """True for a mark whose claim says a line will rise or fall with no number in it, and that asks for no data file."""
+    claim = str(m.get("claim") or "")
+    asks = ".csv" in " ".join(str(m.get(k) or "") for k in ("claim", "numbers", "edit"))   # a request for studio data stays
+    return bool(BARE_MOVE.search(claim)) and not re.search(r"\d", claim) and not asks
+
+
+def small(x):
+    return f"{x:,.1f}" if abs(x) >= 1 else f"{x:.2g}"
+
+
+def expect_words(eff, data):
+    """The change's own line, which way and about how much from step 1, in the web tool's words. A flow is per day; a price or level is not."""
+    if not eff or eff.get("first") is None:
+        return None
+    per = " a day" if data.kind.get(eff["entry"]) in ("source", "sink") else ""
+    return f"{eff['entry']}: expect {eff['direction']} about {small(eff['first'])} {eff['unit']}{per} from step 1".replace("  ", " ")
+
+
 def decide(data, sheet, marks=None):
     today = day(sheet["today"])
     marks = marks or []
+    dropped = [m for m in marks if bare_move(m)]
+    marks = [m for m in marks if not bare_move(m)]
     kind, refund = sheet["kind"], sheet.get("refund") is True
     steps, split = plan_steps(sheet, marks)
     eff, sz = sizing(data, dict(sheet, steps=steps))
@@ -408,7 +433,7 @@ def decide(data, sheet, marks=None):
     schedule = [{"step": i + 1, "pct": x, "from": iso(launch + dt.timedelta(days=i * length))} for i, x in enumerate(steps)] if launch else []
     return {
         "do": do, "why": why, "entry": eff["entry"] if eff else None, "unit": unit, "direction": way,
-        "expect": (f"{eff['entry']} {way} about {first:,.1f} {unit} a day from step 1" if eff and first is not None else None),
+        "expect": expect_words(eff, data),
         "first_step_per_day": rnd(first, 1), "first_step_per_month": rnd(first * 30, 0) if first is not None else None, "base_per_day": rnd(eff["base28"], 1) if eff else None, "steps": steps, "steps_schedule": schedule,
         "test": ({"type": "time", "label": "Staged launch, before vs after, no control group" if len(steps) > 1 else "One step, before vs after, no control group",
                   "length": length, "min_effect": rnd(sz["min_effect"], 1), "keep_bar": rnd(keep_bar, 1) if keep_bar is not None else None,
@@ -420,6 +445,7 @@ def decide(data, sheet, marks=None):
         "tell": tell, "flags": flags, "watch": stops, "read": {"date": iso(read_date) if read_date else None, "day": length, "crosses": crosses},
         "keep_bar": rnd(keep_bar, 1) if keep_bar is not None else None, "outcomes": outcomes,
         "open_blocks": [{"rule": m.get("rule"), "claim": m.get("claim")} for m in open_blocks],
+        "dropped_marks": [{"agent": m.get("agent"), "rule": m.get("rule"), "claim": m.get("claim"), "reason": "says a line will move with no number"} for m in dropped],
         "overruled": [{"rule": m.get("rule"), "claim": m.get("claim"), "why": str(m.get("why"))[:200]} for m in overruled],
         "before": [iso(launch - dt.timedelta(days=length)), iso(launch - dt.timedelta(days=1))] if launch else None,
         "after": [iso(launch), iso(read_date - dt.timedelta(days=1))] if launch else None,

@@ -55,7 +55,7 @@ Look for `./change-check-data/` in the project first. If there is none, use the 
 
 - Plain words. Short lines. No em dashes. Say "after", never "because", about anything the data shows.
 - Name a number's source: the script's field, or the line in the data.
-- Never say a line will rise or fall without naming it and giving its number from the script. No number, no claim.
+- Never say a line will rise or fall without naming it and giving its number from the script. No number, no claim. `check.py decide` drops agent marks that do (`dropped_marks`).
 - Every plan names the change's own line first, which way and about how much a day (decide's `expect`). The premium price and VIP lines are guardrails beside it, never the only thing watched.
 - The test is labelled the way the script labels it, for example "Staged launch, before vs after, no control group". Never call it an A/B test.
 - VIP players come first in every group strip, and hear first, through their host.

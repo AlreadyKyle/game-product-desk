@@ -75,11 +75,31 @@ class T(unittest.TestCase):
         self.assertEqual(o["do"], "Ship"); self.assertIsNone(o["keep_bar"])   # 28.4 a day: just under what 12 weeks can see
 
     def test_decide_names_the_line_its_way_and_size(self):
+        # the web tool's Watch line: "<line>: expect down about <n> <unit> from step 1"
         o = self.decide()
         self.assertEqual(o["direction"], "down")
-        self.assertRegex(o["expect"], r"^Pirate base payouts \(pirate FOBs\) down about 28\.4 bn ISK a day from step 1$")
+        self.assertEqual(o["expect"], "Pirate base payouts (pirate FOBs): expect down about 28.4 bn ISK a day from step 1")
         up = self.decide(BOUNTY, what="Raise market listing fees 10%", entry="broker fees", kind="sink", steps=[10])
-        self.assertIn(" up about ", up["expect"])
+        self.assertRegex(up["expect"], r"^Market listing fees taken \(broker fees\): expect up about [\d.,]+ bn ISK a day from step 1$")
+        price = self.decide(BOUNTY, kind="real_money_price", entry="PLEX", steps=[5])["expect"]
+        self.assertRegex(price, r"^Premium currency price \(PLEX\): expect up about 0\.\d+ M ISK from step 1$")   # a price is a level, not per day
+        self.assertIsNone(self.decide(BOUNTY, steps=[])["expect"])
+
+    def test_a_mark_with_a_move_and_no_number_is_dropped(self):
+        marks = os.path.join(self.d, "marks.json")
+        bare = {"agent": "economy", "severity": "block", "rule": "E2", "claim": "Mineral prices will fall after this cut", "numbers": "", "answer": "reject"}
+        with open(marks, "w") as f:
+            json.dump([bare], f)
+        o = self.run_("decide", "--data", EVE, "--sheet", self.sheet(), "--marks", marks)[1]
+        self.assertEqual(o["do"], "Ship"); self.assertEqual(o["open_blocks"], [])          # a guess does not block
+        self.assertEqual([m["claim"] for m in o["dropped_marks"]], ["Mineral prices will fall after this cut"])
+        sized = dict(bare, claim="Pirate base payouts would fall about 28.4 bn ISK a day, too small to see in 12 weeks")
+        asks = dict(bare, rule="V5", claim="Top spenders could drop off after this", edit="Add a VIP spend line to groups.csv")
+        with open(marks, "w") as f:
+            json.dump([sized, asks], f)
+        o = self.run_("decide", "--data", EVE, "--sheet", self.sheet(), "--marks", marks)[1]
+        self.assertEqual(o["dropped_marks"], []); self.assertEqual(o["do"], "Drop")      # with a number, or asking for data, it stays
+        self.assertEqual(len(o["open_blocks"]), 2)
 
     def test_agents_need_a_number_for_any_move(self):
         root = os.path.join(HERE, "../plugins/change-check")
@@ -87,7 +107,10 @@ class T(unittest.TestCase):
             self.assertIn("Never say a line will rise or fall unless you name the line", open(os.path.join(root, "agents", f)).read(), f)
         td = open(os.path.join(root, "agents/test-design.md")).read()
         self.assertIn("never the main measure", td)
-        self.assertIn("`expect`", open(os.path.join(root, "commands/decide.md")).read())
+        dec = open(os.path.join(root, "commands/decide.md")).read()
+        self.assertIn("**Watch**: first the change's own line, as `expect` words it", dec)
+        self.assertIn("its measure first (`expect`", dec)
+        self.assertIn("`dropped_marks`", dec)
 
     def test_recipe(self):
         self.assertEqual(self.decide(BOUNTY, kind="bought_item", refund=False)["do"], "Drop")
