@@ -29,6 +29,12 @@ Try: *"Our browser game only runs on our own site. We sell currency through Xsol
 
 It tells you what the rules allow. It can't tell you how many players a platform will bring. The rules were read on December 22, 2026 and will change, which is why the second look is part of the workflow. It isn't legal advice.
 
+## 3. Change Check: check a live economy change before players see it
+
+A second plugin in the same marketplace. It suggests changes from your game's daily numbers, has five reviewers (Economy, VIP players, Player groups, Test design, Live ops) mark the change against a playbook of live-game rules, gives Ship, Test or Drop with the launch day, VIP hosts briefed first, guardrails and a player post, locks the approved plan with a check code, and reads the result on its date: Keep, Undo, Run longer or Can't tell. Every number comes from one script. It ships with an EVE Online sample (CCP's public economic report, fan-made). See [plugins/change-check](plugins/change-check/README.md).
+
+    claude plugin install change-check@clayhouse
+
 ## Install
 
 **Claude Code**

@@ -1,0 +1,15 @@
+{
+  "name": "change-check",
+  "displayName": "Change Check",
+  "version": "0.1.0",
+  "description": "Check a live game change before players see it: suggested changes from your daily numbers, marks from five specialist agents, a Ship, Test or Drop call with dates and a test plan, a locked record, and a verdict on the read date from the real numbers.",
+  "author": {
+    "name": "Clayhouse",
+    "url": "https://clayhouse.studio"
+  },
+  "license": "MIT",
+  "keywords": ["live ops", "games", "game economy", "VIP players", "experiments", "product management"],
+  "homepage": "https://github.com/AlreadyKyle/game-product-desk",
+  "repository": "https://github.com/AlreadyKyle/game-product-desk",
+  "privacyPolicyUrl": "https://github.com/AlreadyKyle/game-product-desk/blob/main/PRIVACY.md"
+}
