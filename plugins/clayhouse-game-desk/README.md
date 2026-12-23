@@ -93,4 +93,4 @@ So the plugin catches edits from the file alone. When a team keeps and shares fu
 
     python3 -m unittest discover tests
 
-MIT licence. Made by [Clayhouse](https://clayhouse.studio). Not affiliated with, or endorsed by, any platform named here. Their names belong to them.
+MIT licence. Not affiliated with, or endorsed by, any platform named here. Their names belong to them.

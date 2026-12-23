@@ -190,18 +190,75 @@ class T(unittest.TestCase):
         for p in cc:
             t = open(p, encoding="utf-8").read()
             self.assertNotRegex(t, r"(?i)made by|wrote the code|set the tests|credits:", p)
+        readmes = [p for p in docs if os.path.basename(p).lower().startswith("readme")]
+        self.assertGreaterEqual(len(readmes), 4)
+        for p in readmes:                                  # no README anywhere in the repo says "made by"
+            self.assertNotRegex(open(p, encoding="utf-8").read(), r"(?i)made\s+by", p)
 
     def test_listing_fields(self):
         root = os.path.join(HERE, "..")
-        pj = json.load(open(os.path.join(root, "plugins/change-check/.claude-plugin/plugin.json")))
+        plug = os.path.join(root, "plugins/change-check")
+        pj = json.load(open(os.path.join(plug, ".claude-plugin/plugin.json")))
         mk = [e for e in json.load(open(os.path.join(root, ".claude-plugin/marketplace.json")))["plugins"] if e["name"] == "change-check"][0]
         for j in (pj, mk):
             for k in ("live ops", "game economy", "A/B test", "change review", "Claude Code"):
                 self.assertIn(k, j["keywords"])
             self.assertEqual(j["homepage"], "https://clayhouse.studio/forbigviking/plugin/")
             self.assertEqual(j["repository"], "https://github.com/AlreadyKyle/game-product-desk")
-            self.assertEqual(j["license"], "MIT"); self.assertEqual(j["version"], "0.2.0")
-            self.assertIn("goal and target", j["description"])
+            self.assertEqual(j["license"], "MIT"); self.assertEqual(j["version"], "0.2.1")
+            self.assertIn("before players see it", j["description"])
+            self.assertNotRegex(j["description"], r"(?i)agent|five specialist")   # true in claude.ai chat too, where agents don't load
+            self.assertLessEqual(len(j["description"]), 300)
+        self.assertEqual(pj["description"], mk["description"])
+        # the directory's listing fields
+        self.assertEqual(pj["icon"], "./.claude-plugin/icon.png")
+        for k in ("documentationUrl", "supportUrl", "privacyPolicyUrl"):
+            self.assertTrue(pj[k].startswith("https://"), k)
+        self.assertEqual(pj["network"], {"hosts": []})
+        icon = os.path.join(plug, ".claude-plugin/icon.png")
+        with open(icon, "rb") as f:
+            head = f.read(24)
+        self.assertEqual(head[:8], b"\x89PNG\r\n\x1a\n")
+        w, h = int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+        self.assertEqual(w, h); self.assertTrue(512 <= w <= 2048); self.assertLess(os.path.getsize(icon), 2 * 1024 * 1024)
+
+    def test_directory_file_limits(self):
+        # The directory holds any file that isn't an image or font over 256 KiB for a reviewer.
+        plug = os.path.join(HERE, "../plugins/change-check")
+        for top, dirs, files in os.walk(plug):
+            dirs[:] = [d for d in dirs if d != "__pycache__"]
+            for f in files:
+                self.assertNotIn(f, (".DS_Store", "Thumbs.db"))
+                if not f.lower().endswith((".png", ".jpg", ".jpeg", ".gif", ".webp", ".woff", ".woff2", ".ttf", ".otf")):
+                    self.assertLess(os.path.getsize(os.path.join(top, f)), 256 * 1024, os.path.join(top, f))
+
+    def test_readme_for_the_directory(self):
+        t = open(os.path.join(HERE, "../plugins/change-check/README.md"), encoding="utf-8").read()
+        tries = t.split("## Try it", 1)[1].split("\n## ", 1)[0]
+        self.assertGreaterEqual(len(re.findall(r"^\d+\. \"", tries, re.M)), 3)          # at least three example prompts
+        for h in ("## Where it works", "## What it runs", "## If something goes wrong"):
+            self.assertIn(h, t)
+        self.assertIn("claude.ai chat", t); self.assertIn("guard_record.py", t); self.assertIn("network", t)
+        for p in ("plugins/change-check/README.md", "plugins/change-check/skills/change-check/sample/eve/README.md"):
+            s = open(os.path.join(HERE, "..", p), encoding="utf-8").read()
+            self.assertNotIn("\u2014", s, p); self.assertNotRegex(s, r"(?i)realness", p)
+
+    def test_sample_holds_what_it_says(self):
+        import csv
+        rows = list(csv.DictReader(open(os.path.join(EVE, "economy.csv"), encoding="utf-8")))
+        lines = {}
+        for r in rows:
+            lines.setdefault(r["entry"], []).append(r["date"])
+        self.assertEqual(len(lines), 7)
+        for e, ds in lines.items():
+            if "PLEX" in e:
+                self.assertEqual((min(ds), max(ds)), ("2025-11-01", "2026-12-21"))
+            else:
+                self.assertEqual((min(ds), max(ds)), ("2025-08-01", "2026-11-30"), e)
+        aliases = [r["entry"] for r in csv.DictReader(open(os.path.join(EVE, "entries.csv"), encoding="utf-8"))]
+        self.assertEqual(sorted(aliases), sorted(lines))
+        say = open(os.path.join(EVE, "README.md"), encoding="utf-8").read()
+        self.assertIn("Aug 1, 2025 to Nov 30, 2026", say); self.assertIn("six coin lines", say)
 
     def test_recipe(self):
         self.assertEqual(self.decide(BOUNTY, kind="bought_item", refund=False)["do"], "Drop")
@@ -341,7 +398,7 @@ class T(unittest.TestCase):
         self.assertIn("check.py\" history", open(os.path.join(root, "commands/history.md")).read())
         self.assertIn("Tried before", open(os.path.join(root, "commands/pick.md")).read())
         self.assertIn("Like C-002, Sep 22: Keep", open(os.path.join(root, "commands/decide.md")).read())
-        self.assertEqual(json.load(open(os.path.join(root, ".claude-plugin/plugin.json")))["version"], "0.2.0")
+        self.assertEqual(json.load(open(os.path.join(root, ".claude-plugin/plugin.json")))["version"], "0.2.1")
 
     def test_guard_hook(self):
         hook = os.path.join(HERE, "../plugins/change-check/hooks/guard_record.py")

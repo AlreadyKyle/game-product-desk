@@ -13,8 +13,8 @@
     {
       "name": "change-check",
       "source": "./plugins/change-check",
-      "version": "0.2.0",
-      "description": "Check a live game change before players see it: suggested changes from your daily numbers with a goal and target result, marks from five specialist agents, a Ship, Test or Drop call with dates and a test plan, a locked record, a verdict on the read date from the real numbers, and a history of what was tried on each line.",
+      "version": "0.2.1",
+      "description": "Check a live game economy change before players see it: suggested changes from your daily numbers, reviewer marks against live-game rules, a Ship, Test or Drop call with dates and guardrails, a locked plan, and a verdict from the real numbers on a date fixed before launch.",
       "author": {
         "name": "Clayhouse",
         "url": "https://clayhouse.studio"
