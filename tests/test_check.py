@@ -74,6 +74,21 @@ class T(unittest.TestCase):
         self.assertNotIn("M2", rules)                                # the patch it ships in is the change itself
         self.assertEqual(o["do"], "Ship"); self.assertIsNone(o["keep_bar"])   # 28.4 a day: just under what 12 weeks can see
 
+    def test_decide_names_the_line_its_way_and_size(self):
+        o = self.decide()
+        self.assertEqual(o["direction"], "down")
+        self.assertRegex(o["expect"], r"^Pirate base payouts \(pirate FOBs\) down about 28\.4 bn ISK a day from step 1$")
+        up = self.decide(BOUNTY, what="Raise market listing fees 10%", entry="broker fees", kind="sink", steps=[10])
+        self.assertIn(" up about ", up["expect"])
+
+    def test_agents_need_a_number_for_any_move(self):
+        root = os.path.join(HERE, "../plugins/change-check")
+        for f in sorted(os.listdir(os.path.join(root, "agents"))):
+            self.assertIn("Never say a line will rise or fall unless you name the line", open(os.path.join(root, "agents", f)).read(), f)
+        td = open(os.path.join(root, "agents/test-design.md")).read()
+        self.assertIn("never the main measure", td)
+        self.assertIn("`expect`", open(os.path.join(root, "commands/decide.md")).read())
+
     def test_recipe(self):
         self.assertEqual(self.decide(BOUNTY, kind="bought_item", refund=False)["do"], "Drop")
         self.assertEqual(self.decide(BOUNTY, kind="real_money_price", entry="PLEX", steps=[5])["do"], "Test")

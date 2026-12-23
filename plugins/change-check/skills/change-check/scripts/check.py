@@ -408,6 +408,7 @@ def decide(data, sheet, marks=None):
     schedule = [{"step": i + 1, "pct": x, "from": iso(launch + dt.timedelta(days=i * length))} for i, x in enumerate(steps)] if launch else []
     return {
         "do": do, "why": why, "entry": eff["entry"] if eff else None, "unit": unit, "direction": way,
+        "expect": (f"{eff['entry']} {way} about {first:,.1f} {unit} a day from step 1" if eff and first is not None else None),
         "first_step_per_day": rnd(first, 1), "first_step_per_month": rnd(first * 30, 0) if first is not None else None, "base_per_day": rnd(eff["base28"], 1) if eff else None, "steps": steps, "steps_schedule": schedule,
         "test": ({"type": "time", "label": "Staged launch, before vs after, no control group" if len(steps) > 1 else "One step, before vs after, no control group",
                   "length": length, "min_effect": rnd(sz["min_effect"], 1), "keep_bar": rnd(keep_bar, 1) if keep_bar is not None else None,
