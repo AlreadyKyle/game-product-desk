@@ -13,7 +13,8 @@
     {
       "name": "change-check",
       "source": "./plugins/change-check",
-      "description": "Check a live game change before players see it: changes suggested from your daily numbers, marks from five reviewers, a Ship, Test or Drop call with dates and a test plan, a locked record, and a verdict on the read date."
+      "version": "0.2.0",
+      "description": "Check a live game change before players see it: changes suggested from your daily numbers, marks from five reviewers, a Ship, Test or Drop call with dates and a test plan, a locked record, a verdict on the read date, and a history of what was tried on each line."
     }
   ]
 }

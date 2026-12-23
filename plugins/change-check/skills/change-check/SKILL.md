@@ -1,6 +1,6 @@
 ---
 name: change-check
-description: Check a live game change before players see it, and judge it after. Use when someone wants change ideas from a game's daily numbers, wants a change (a payout cut, a price, a sink, a VIP perk) checked by economy, VIP, player-group, test-design and live-ops reviewers, wants a Ship, Test or Drop call with dates and a test plan, or wants a shipped change read against the plan they approved.
+description: Check a live game change before players see it, and judge it after. Use when someone wants change ideas from a game's daily numbers, wants a change (a payout cut, a price, a sink, a VIP perk) checked by economy, VIP, player-group, test-design and live-ops reviewers, wants a Ship, Test or Drop call with dates and a test plan, wants a shipped change read against the plan they approved, or wants to see which changes were tried before on a line and how they read.
 ---
 
 # Change Check
@@ -32,6 +32,8 @@ Look for `./change-check-data/` in the project first. If there is none, use the 
 2. **Review** (`/change-check:review`): the five agents mark the sheet against `references/playbook.md`. Each mark is block, fix or note, names its rule, and quotes the script's numbers. The person answers accept or reject, with an optional why of up to 200 characters. A rejected block stays open.
 3. **Decide** (`/change-check:decide`): `check.py decide` gives Ship, Test or Drop, the dates, the steps, the test plan, the stop lines, the flags and the four outcomes. Write the seven lines (Do, Why, When, Tell, Watch, Read, Open), the group strip with VIP first, and a player post. Approve only when a named person says yes: `check.py approve --by NAME`. A Drop can be recorded too, and is never read.
 4. **Read** (`/change-check:read C-001`): `check.py read` checks the record's code, refuses to read before the read date, and gives Keep, Undo, Run longer or Can't tell, with the numbers behind it.
+
+**History** (`/change-check:history [--line WORDS]`): `check.py history` lists every check in `change-check.md`, newest first: code, title, call, launch and read dates, the last read verdict, and whether the record still verifies. `--line` keeps only checks on the line those words find (the same matching as `lines --find`, `entries.csv` names included). Pick shows it as "Tried before" for the line a new change moves; decide names the newest one on the same line in one line ("Like C-002, Sep 22: Keep"). The verdict is read from the data as it is now, with the same rules as `read`; `--as-of` hides checks approved later.
 
 ## The sheet the script reads
 

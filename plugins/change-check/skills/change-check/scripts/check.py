@@ -11,6 +11,7 @@ Python 3.9+, standard library only. Same rules and maths as the Change Check web
   check.py approve --data DIR --sheet FILE --by NAME [--record FILE] [--marks FILE]
   check.py read    ID --data DIR [--record FILE]             Keep, Undo, Run longer or Can't tell
   check.py verify  ID [--record FILE]                        does the record still match its check code
+  check.py history --data DIR [--line WORDS] [--record FILE] past checks, newest first, with the last read verdict
 
 Data folder: economy.csv (date,entry,kind,value,unit), optional groups.csv (date,group,metric,value)
 and calendar.csv (date,end,what,kind). Daily totals only, never player rows.
@@ -641,6 +642,70 @@ def read(data, rid, record, days=None):
     return res
 
 
+def best_match(find, names):
+    """The names (entry -> also_called) that match the most words in find, small words left out. The same for lines --find and history --line."""
+    words = [w.lower() for w in re.findall(r"\w+", find or "") if len(w) > 1 and w.lower() not in STOP]
+    score = {n: sum(w.rstrip("s") in (n + " " + (a or "")).lower() for w in words) for n, a in names.items()}
+    best = max(score.values(), default=0)
+    return [n for n in names if best and score[n] == best]
+
+
+def last_read(data, rid, record):
+    """The read a person would have by now: day 1 of the ladder, then each longer read only while the one before said Run longer."""
+    r = read(data, rid, record)
+    while r.get("outcome") == "Run longer" and r.get("next_read"):
+        nxt = read(data, rid, record, r["next_read"]["days"])
+        if nxt.get("outcome") not in ("Keep", "Undo", "Run longer", "Can't tell"):
+            break   # not yet, or stopped: the last verdict stands
+        r = nxt
+    return r
+
+
+def history(data, record, line=None):
+    """Every check in the record, newest first: code, title, call, dates, the last read verdict and whether it still verifies."""
+    recs = records(record)
+    text = open(record, encoding="utf-8").read() if os.path.exists(record) else ""
+    titles = dict(re.findall(r"^## (C-\d{3}) \u00b7 ([^\n]*)$", text, re.M))
+    out = {"record_file": record, "data_through": iso(data.last) if data.last else None, "line": line}
+    if line:
+        names = {e: data.aliases.get(e, "") for e in data.series}
+        for r in recs.values():
+            e = (r["locked"] or {}).get("entry")
+            if e and e not in names:
+                names[e] = ""   # a line this data folder no longer holds is still matched by its name
+        out["matched_lines"] = [line] if line in names else best_match(line, names)   # decide passes the full line name
+    out["checks"] = []
+    for rid in sorted(recs, key=lambda x: int(x[2:]), reverse=True):
+        L = recs[rid]["locked"] or {}
+        if line and L.get("entry") not in out["matched_lines"]:
+            continue
+        if data.as_of and (day(L.get("approved_on")) or data.as_of) > data.as_of:
+            continue   # no peeking: a check approved after --as-of was not on record yet
+        ok, changed = verify(rid, record)
+        c = {"code": rid, "title": L.get("what") or titles.get(rid, ""), "line": L.get("entry"), "call": L.get("do"),
+             "launch": L.get("launch"), "read_date": L.get("read_date"), "approved_by": L.get("approved_by"), "approved_on": L.get("approved_on"),
+             "verifies": ok, "changed": changed, "verdict": None, "verdict_day": None}
+        r = last_read(data, rid, record) if ok and L.get("do") != "Drop" else None
+        if not ok:
+            c["read_status"] = "Edited after approval: no verdict."
+        elif L.get("do") == "Drop":
+            c["read_status"], c["launch"], c["read_date"] = "Dropped: never shipped, never read.", None, None
+        elif r["outcome"] in ("Keep", "Undo", "Run longer", "Can't tell"):
+            c["verdict"], c["verdict_day"], c["read_status"] = r["outcome"], r["day"], f"Read at day {r['day']}: {r['outcome']}."
+            c["change_per_day"], c["unit"] = r.get("change_per_day"), r.get("unit")
+        else:
+            c["read_status"] = r["outcome"] + ": " + r["why"]
+        when = (day(c["approved_on"]) if c["call"] == "Drop" else day(c["launch"])) or day(c["approved_on"])   # a Drop never launched: the day it was weighed
+        stamp = f"{when.strftime('%b')} {when.day}" if when else "no date"
+        c["short"] = f"{rid}, {stamp}: " + (c["verdict"] or ("edited, no verdict" if not ok else "Drop" if c["call"] == "Drop" else f"{c['call']}, not read yet"))
+        out["checks"].append(c)
+    if not out["checks"]:
+        out["say"] = (f"Nothing tried before on {' or '.join(out['matched_lines'])}." if line and out.get("matched_lines")
+                      else f"No line in the data matches '{line}', and no check names it." if line
+                      else f"No checks on record yet. {record} is written when someone approves a change with /change-check:decide.")
+    return out
+
+
 def lines(data, as_of=None, find=None):
     through = day(as_of) if as_of else data.last
     rows = []
@@ -660,10 +725,8 @@ def lines(data, as_of=None, find=None):
             r["share_of_sources_pct"] = rnd(r["per_day_28d"] / src * 100)
     moved = sorted([r for r in rows if r["vs_28d_before_pct"] is not None], key=lambda r: -abs(r["vs_28d_before_pct"]))[:3]
     if find:
-        words = [w.lower() for w in re.findall(r"\w+", find) if len(w) > 1 and w.lower() not in STOP]
-        score = lambda r: sum(w.rstrip("s") in (r["entry"] + " " + r["also_called"]).lower() for w in words)
-        best = max((score(r) for r in rows), default=0)
-        rows = [r for r in rows if best and score(r) == best]
+        keep = set(best_match(find, {r["entry"]: r["also_called"] for r in rows}))
+        rows = [r for r in rows if r["entry"] in keep]
     return {"through": iso(through), "entries": rows, "moved_most": [r["entry"] for r in moved],
             "no_match": bool(find) and not rows,
             "calendar_next_90_days": [{"date": iso(c["start"]), "what": c["what"]} for c in sorted(data.calendar, key=lambda c: c["start"]) if through <= c["start"] <= through + dt.timedelta(days=90)]}
@@ -672,7 +735,7 @@ def lines(data, as_of=None, find=None):
 def main(argv=None):
     p = argparse.ArgumentParser(prog="check.py", description="Change Check numbers")
     sub = p.add_subparsers(dest="cmd", required=True)
-    for name in ("lines", "size", "when", "decide", "approve", "read", "verify"):
+    for name in ("lines", "size", "when", "decide", "approve", "read", "verify", "history"):
         s = sub.add_parser(name)
         if name in ("read", "verify"):
             s.add_argument("id")
@@ -680,6 +743,7 @@ def main(argv=None):
             s.add_argument("--data", required=True)
         s.add_argument("--as-of")
         s.add_argument("--find")
+        s.add_argument("--line", help="history: only checks on the line these words find, as lines --find does")
         s.add_argument("--sheet")
         s.add_argument("--marks")
         s.add_argument("--by")
@@ -698,6 +762,8 @@ def main(argv=None):
     data = Data(a.data, as_of)
     if a.cmd == "lines":
         out = lines(data, as_of, a.find)
+    elif a.cmd == "history":
+        out = history(data, a.record, a.line)
     elif a.cmd == "when":
         start = day(a.start) or die("--from needs a date")
         d, skipped = first_clear(start + dt.timedelta(days=a.notice), data.calendar)

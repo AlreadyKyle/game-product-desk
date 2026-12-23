@@ -7,6 +7,8 @@ A Claude plugin for the person who runs a live game's economy. Check a change be
 3. `/change-check:decide` gives Ship, Test or Drop in seven lines (Do, Why, When, Tell, Watch, Read, Open), with the launch day, VIP hosts briefed before the public post, the guardrails with their stop lines, the test plan, and a player post. A named person approves it into `change-check.md` with a check code.
 4. `/change-check:read C-001` reads the result on the read date and says Keep, Undo, Run longer or Can't tell, with the numbers.
 
+`/change-check:history` lists every check on record, newest first: what it was, the call, the launch and read dates, the latest verdict, and whether anyone has edited it since it was approved. Add `--line "Insurgency"` to see only the changes tried on one line. When you pick a new change, it shows what was tried on that line before, and the decision names the last one ("Like C-002, Sep 22: Keep").
+
 Every number comes from one Python script with no packages: the size per day, the smallest change a test could see, the keep bar, the dates and the verdict. The reviewers word the numbers; they never make them up. The maths is the same as the Change Check web tool at clayhouse.studio.
 
 Most live economy changes go to everyone at once, so "Test" means the change ships to everyone and is judged before against after, against a bar set before launch. There is no test group, and the plan says so.

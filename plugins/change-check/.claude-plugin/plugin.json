@@ -1,8 +1,8 @@
 {
   "name": "change-check",
   "displayName": "Change Check",
-  "version": "0.1.0",
-  "description": "Check a live game change before players see it: suggested changes from your daily numbers, marks from five specialist agents, a Ship, Test or Drop call with dates and a test plan, a locked record, and a verdict on the read date from the real numbers.",
+  "version": "0.2.0",
+  "description": "Check a live game change before players see it: suggested changes from your daily numbers, marks from five specialist agents, a Ship, Test or Drop call with dates and a test plan, a locked record, a verdict on the read date from the real numbers, and a history of what was tried on each line.",
   "author": {
     "name": "Clayhouse",
     "url": "https://clayhouse.studio"

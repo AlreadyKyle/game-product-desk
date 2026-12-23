@@ -189,6 +189,67 @@ class T(unittest.TestCase):
         c, _, e = self.run_("lines", "--data", self.d, ok=False)
         self.assertEqual(c, 2); self.assertIn("economy.csv", e)
 
+    def history(self, *extra):
+        return self.run_("history", "--data", EVE, "--record", self.rec, *extra)[1]
+
+    def three_records(self):
+        """C-001 the Insurgency cut (Keep), C-002 a bounty cut (Test), C-003 a Drop weighed on Oct 5. C-002 is then edited by hand."""
+        self.approve()
+        self.approve(BOUNTY, launch="2026-09-22", launch_fixed=True)
+        self.approve(BOUNTY, what="Make old skill books worth less", entry="skill", kind="bought_item", refund=False, today="2026-10-05")
+        t = open(self.rec, encoding="utf-8").read()
+        i, j = t.index("## C-002"), t.index("## C-003")
+        with open(self.rec, "w", encoding="utf-8") as f:
+            f.write(t[:i] + t[i:j].replace('"steps": [\n  -10\n ]', '"steps": [\n  -5\n ]') + t[j:])
+
+    def test_history_newest_first_with_verdicts(self):
+        self.three_records()
+        h = self.history()["checks"]
+        self.assertEqual([c["code"] for c in h], ["C-003", "C-002", "C-001"])
+        self.assertEqual([c["call"] for c in h], ["Drop", "Test", "Ship"])
+        self.assertEqual([c["verifies"] for c in h], [True, False, True])
+        self.assertEqual(h[1]["changed"], ["steps"]); self.assertIsNone(h[1]["verdict"])     # edited: no verdict
+        self.assertEqual(h[1]["short"], "C-002, Sep 22: edited, no verdict")
+        self.assertEqual((h[2]["verdict"], h[2]["verdict_day"]), ("Keep", 28))
+        self.assertEqual(h[2]["short"], "C-001, Sep 22: Keep")
+        self.assertEqual(h[2]["title"], C4["what"]); self.assertEqual((h[2]["launch"], h[2]["read_date"]), ("2026-09-22", "2026-10-20"))
+        self.assertEqual(h[0]["short"], "C-003, Oct 5: Drop"); self.assertIsNone(h[0]["verdict"])   # a Drop is never read
+        self.assertEqual((h[0]["launch"], h[0]["read_date"]), (None, None))                         # and never launched
+
+    def test_history_line_filter_uses_the_aliases(self):
+        self.three_records()
+        h = self.history("--line", "Insurgency payouts")                          # entries.csv: Insurgencies is the pirate base line
+        self.assertEqual(h["matched_lines"], ["Pirate base payouts (pirate FOBs)"])
+        self.assertEqual([c["code"] for c in h["checks"]], ["C-001"])
+        self.assertEqual([c["code"] for c in self.history("--line", "ratting")["checks"]], ["C-002"])
+        none = self.history("--line", "PLEX")
+        self.assertEqual(none["checks"], []); self.assertEqual(none["say"], "Nothing tried before on Premium currency price (PLEX).")
+
+    def test_history_no_peeking(self):
+        self.three_records()
+        h = self.history("--as-of", "2026-10-01")["checks"]
+        self.assertEqual([c["code"] for c in h], ["C-002", "C-001"])            # C-003 was approved on Oct 5
+        self.assertEqual(h[1]["short"], "C-001, Sep 22: Ship, not read yet"); self.assertIsNone(h[1]["verdict"])
+
+    def test_history_run_longer_follows_the_ladder(self):
+        self.approve(BOUNTY, launch="2026-09-22", launch_fixed=True)
+        c = self.history()["checks"][0]
+        self.assertGreater(c["verdict_day"], 28)                                 # day 28 said Run longer, so the longer reads count
+        self.assertEqual(c["verdict"], self.read("--days", c["verdict_day"])["outcome"])
+
+    def test_empty_history_says_so(self):
+        h = self.history()
+        self.assertEqual(h["checks"], [])
+        self.assertEqual(h["say"], f"No checks on record yet. {self.rec} is written when someone approves a change with /change-check:decide.")
+        self.assertIn("No line in the data matches", self.history("--line", "Ansiblex jump bridges")["say"])
+
+    def test_history_commands(self):
+        root = os.path.join(HERE, "../plugins/change-check")
+        self.assertIn("check.py\" history", open(os.path.join(root, "commands/history.md")).read())
+        self.assertIn("Tried before", open(os.path.join(root, "commands/pick.md")).read())
+        self.assertIn("Like C-002, Sep 22: Keep", open(os.path.join(root, "commands/decide.md")).read())
+        self.assertEqual(json.load(open(os.path.join(root, ".claude-plugin/plugin.json")))["version"], "0.2.0")
+
     def test_guard_hook(self):
         hook = os.path.join(HERE, "../plugins/change-check/hooks/guard_record.py")
         self.approve()
