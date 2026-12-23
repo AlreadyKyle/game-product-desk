@@ -8,10 +8,9 @@
     "url": "https://clayhouse.studio"
   },
   "homepage": "https://clayhouse.studio/forbigviking/plugin/",
-  "repository": "https://github.com/AlreadyKyle/game-product-desk",
   "icon": "./.claude-plugin/icon.png",
-  "documentationUrl": "https://github.com/AlreadyKyle/game-product-desk/blob/main/plugins/change-check/README.md",
-  "supportUrl": "https://github.com/AlreadyKyle/game-product-desk/issues",
+  "documentationUrl": "https://clayhouse.studio/forbigviking/plugin/",
+  "supportUrl": "https://clayhouse.studio/forbigviking/plugin/support/",
   "license": "MIT",
   "keywords": [
     "live ops",
@@ -24,7 +23,7 @@
     "experiments",
     "product management"
   ],
-  "privacyPolicyUrl": "https://github.com/AlreadyKyle/game-product-desk/blob/main/PRIVACY.md",
+  "privacyPolicyUrl": "https://clayhouse.studio/forbigviking/plugin/privacy/",
   "network": {
     "hosts": []
   }

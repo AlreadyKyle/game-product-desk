@@ -54,7 +54,7 @@ With no folder, it uses the bundled EVE Online sample (CCP's public Monthly Econ
 - **"Stopped: no economy.csv"** or a column message: put `economy.csv` in `change-check-data/` with the columns above, or remove the folder to use the sample. The message names the row or column to fix.
 - **No verdict because the record was edited**: a changed plan is approved again as a new check. Leave `change-check.md` as the script wrote it.
 - **"Not yet"**: the read date hasn't come. The reply gives the date.
-- Anything else: [open an issue](https://github.com/AlreadyKyle/game-product-desk/issues) with the command and the message it printed.
+- Anything else: [ask for help](https://clayhouse.studio/forbigviking/plugin/support/) with the command and the message it printed.
 
 ## Tried on a real change
 
